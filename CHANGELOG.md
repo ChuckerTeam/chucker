@@ -21,6 +21,7 @@ Please add your entries according to this format.
 -   Long-press the payload copy button to choose between copying the raw body or the formatted body [#1613]
 -   Display the connected peer IP in transaction details when Chucker is used as a network interceptor [#1180]
 -   Added Arabic, Hindi, Japanese, Kazakh, Korean, Urdu, and Uzbek translations [#1623] [#1680] [#1681] [#1682] [#1690]
+-   Map Remote: send future calls of an endpoint to another URL from the Chucker UI, without changing code or rebuilding
 
 ### Fixed
 
@@ -57,7 +58,7 @@ Please add your entries according to this format.
 
 -   Fixed share of `curl` when URL contains spaces [#1464]
 -   Remove unused wake lock permission (#1498)
-   
+
 ### Dependency Updates
 
 -   Target and Compile SDK to 36
@@ -65,7 +66,7 @@ Please add your entries according to this format.
 -   Kotlin to 2.3.0
 -   AGP to 8.13.1
 -   Material to 1.13.0
-  
+
 ## Version 4.2.0 _(2025-07-12)_
 
 ### Added
