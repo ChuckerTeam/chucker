@@ -25,6 +25,10 @@ internal data class HttpTransactionTuple(
     @ColumnInfo(name = "error") var error: String?,
     @ColumnInfo(name = "graphQlDetected") var graphQlDetected: Boolean = false,
     @ColumnInfo(name = "graphQlOperationName") var graphQlOperationName: String?,
+    @ColumnInfo(name = "isSse") var isSse: Boolean = false,
+    @ColumnInfo(name = "sseEventCount") var sseEventCount: Int = 0,
+    @ColumnInfo(name = "sseStreamClosed") var sseStreamClosed: Boolean = false,
+    @ColumnInfo(name = "sseEventsTruncated") var sseEventsTruncated: Boolean = false,
 ) {
     val isSsl: Boolean get() = scheme.equals("https", ignoreCase = true)
 
