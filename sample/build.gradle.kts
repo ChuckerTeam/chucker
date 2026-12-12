@@ -12,10 +12,11 @@ wire {
 
 android {
     compileSdk = rootProject.extra["compileSdkVersion"] as Int
+    compileSdkMinor = 1
     namespace = "com.chuckerteam.chucker.sample"
 
     defaultConfig {
-        minSdk = 23
+        minSdk = 24
         targetSdk = rootProject.extra["targetSdkVersion"] as Int
         applicationId = "com.chuckerteam.chucker.sample"
         versionName = rootProject.extra["VERSION_NAME"] as String
