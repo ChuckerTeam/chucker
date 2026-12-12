@@ -9,6 +9,11 @@ Please add your entries according to this format.
 
 ### Fixed
 
+### Dependency Updates
+
+-   Updated AndroidX Lifecycle to 2.11.1, Compose BOM to 2026.12.00, OkHttp and logging-interceptor to 5.5.1, Palette KTX to 1.1.0, and Cronet OkHttp to 0.1.2 [#1727]
+-   Updated Gradle to 9.9.4 and the sample app to compile against API 37.1 with minSdk 24 [#1727]
+
 ## Version 4.4.0 _(2026-11-13)_
 
 ### Added
