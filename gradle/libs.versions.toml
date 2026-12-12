@@ -15,20 +15,21 @@ ksp = "2.3.15"
 activity = "1.13.0"
 appCompat = "1.8.0"
 constraintLayout = "2.2.2"
-lifecycleLivedataKtx = "2.10.0"
-loggingInterceptor = "5.4.0"
+lifecycleLivedataKtx = "2.11.1"
+loggingInterceptor = "5.5.1"
 materialComponents = "1.14.0"
 fragment = "1.9.1"
 room = "2.7.2"
-lifecycle = "2.10.0"
-paletteKtx = "1.0.0"
+lifecycle = "2.11.1"
+paletteKtx = "1.1.0"
+androidxConcurrentFutures = "1.2.0"
 
 # Networking
 gson = "2.15.0"
-okhttp = "5.4.0"
+okhttp = "5.5.1"
 retrofit = "3.0.0"
 wire = "7.2.2"
-cronetOkhttp = "0.1.1"
+cronetOkhttp = "0.1.2"
 playServicesCronet = "18.1.1"
 
 # Debug and Quality Control
@@ -41,8 +42,8 @@ leakcanary = "2.14"
 apollo = "5.2.0"
 
 # Compose
-composeBom = "2026.06.01"
-lifecycleViewmodelCompose = "2.11.0"
+composeBom = "2026.12.00"
+lifecycleViewmodelCompose = "2.11.1"
 
 # Testing
 junitGradlePlugin = "2.0.2"
@@ -67,6 +68,7 @@ androidx-appcompat = { group = "androidx.appcompat", name = "appcompat", version
 androidx-constraintlayout = { group = "androidx.constraintlayout", name = "constraintlayout", version.ref = "constraintLayout" }
 androidx-core = { module = "androidx.test:core", version.ref = "core" }
 androidx-core-testing = { module = "androidx.arch.core:core-testing", version.ref = "coreTesting" }
+androidx-concurrent-futures = { module = "androidx.concurrent:concurrent-futures", version.ref = "androidxConcurrentFutures" }
 androidx-fragment-ktx = { group = "androidx.fragment", name = "fragment-ktx", version.ref = "fragment" }
 androidx-junit = { module = "androidx.test.ext:junit", version.ref = "junitVersion" }
 androidx-lifecycle-livedata-ktx = { module = "androidx.lifecycle:lifecycle-livedata-ktx", version.ref = "lifecycleLivedataKtx" }
