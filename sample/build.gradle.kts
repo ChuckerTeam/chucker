@@ -79,6 +79,7 @@ apollo {
 }
 
 dependencies {
+    implementation(libs.androidx.concurrent.futures)
     androidTestImplementation(libs.androidx.ui.test.junit4)
     androidTestImplementation(libs.androidx.junit)
     debugImplementation(project(":library"))
