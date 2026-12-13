@@ -3,10 +3,14 @@ package com.chuckerteam.chucker.internal.ui.transaction
 import android.app.Application
 import android.content.Intent
 import android.os.Looper
+import android.view.MenuItem
 import android.view.View
 import android.widget.TextView
+import androidx.appcompat.view.menu.MenuItemImpl
+import androidx.appcompat.widget.Toolbar
 import androidx.lifecycle.MutableLiveData
 import androidx.test.core.app.ApplicationProvider
+import androidx.viewpager.widget.ViewPager
 import com.chuckerteam.chucker.R
 import com.chuckerteam.chucker.internal.data.entity.HttpTransaction
 import com.chuckerteam.chucker.internal.data.entity.createRequest
@@ -56,13 +60,39 @@ internal class TransactionOverviewMapRemoteTest {
 
     private fun TransactionActivity.mappedRow() = findViewById<TextView>(R.id.mappedUrl)
 
+    private fun TransactionActivity.mapRemoteItem(): MenuItem? {
+        val toolbar = findViewById<Toolbar>(R.id.toolbar)
+        return toolbar.menu.findItem(R.id.map_remote)
+    }
+
+    private fun TransactionActivity.chooseMapRemote() {
+        findViewById<Toolbar>(R.id.toolbar).menu.performIdentifierAction(R.id.map_remote, 0)
+    }
+
+    private fun TransactionActivity.selectTab(position: Int) {
+        findViewById<ViewPager>(R.id.viewPager).currentItem = position
+        shadowOf(Looper.getMainLooper()).idle()
+    }
+
+    @Test
+    fun `rules are set up from the overflow menu of the overview tab only`() {
+        val activity = launchWith(createRequest())
+
+        val item = activity.mapRemoteItem()!!
+        assertThat(item.isVisible).isTrue()
+        assertThat((item as MenuItemImpl).requiresOverflow()).isTrue()
+
+        activity.selectTab(1)
+        assertThat(activity.mapRemoteItem()!!.isVisible).isFalse()
+    }
+
     @Test
     fun `rule is set up with the encoded url of the call`() {
         val transaction =
             createRequest().apply { populateUrl("https://example.com/users/a%2Fb?page=1".toHttpUrl()) }
         val activity = launchWith(transaction)
 
-        activity.findViewById<View>(R.id.setupMapRemote).performClick()
+        activity.chooseMapRemote()
 
         val intent = shadowOf(activity).nextStartedActivity
         assertThat(intent.getStringExtra("request_url")).isEqualTo("https://example.com/users/a%2Fb?page=1")
@@ -72,7 +102,7 @@ internal class TransactionOverviewMapRemoteTest {
     fun `rule screen is told when the call was recorded by a network interceptor`() {
         val activity = launchWith(createRequest().apply { isNetworkInterceptor = true })
 
-        activity.findViewById<View>(R.id.setupMapRemote).performClick()
+        activity.chooseMapRemote()
 
         val intent = shadowOf(activity).nextStartedActivity
         assertThat(intent.getBooleanExtra("network_interceptor", false)).isTrue()

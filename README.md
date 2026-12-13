@@ -159,7 +159,7 @@ interceptorBuilder.addBodyDecoder(ProtoDecoder).build()
 
 You can map an endpoint to another URL (a mock server, a staging host...) from the Chucker UI, without changing your code or rebuilding the app:
 
-1. Open a recorded request and tap **Map to another URL** on the **Overview** tab.
+1. Open a recorded request and choose **Map to another URL** in the overflow menu of its **Overview** tab.
 2. Enter the URL to map to and tap **Save**. Future calls of that method and URL go to the new URL.
 
 Rules are kept across app restarts and when clearing the recorded requests. Manage them from **Map Remote rules** in the overflow menu of the main screen. Mapped requests are recorded with their original URL and show where they were sent to.

@@ -40,6 +40,13 @@ internal class TransactionOverviewFragment : Fragment() {
         inflater: MenuInflater,
     ) {
         menu.findItem(R.id.save_body).isVisible = false
+        menu.findItem(R.id.map_remote).apply {
+            isVisible = true
+            setOnMenuItemClickListener {
+                setUpMapRemote()
+                true
+            }
+        }
         viewModel.doesUrlRequireEncoding.observe(
             viewLifecycleOwner,
             Observer { menu.findItem(R.id.encode_url).isVisible = it },
@@ -58,19 +65,19 @@ internal class TransactionOverviewFragment : Fragment() {
             viewLifecycleOwner,
             Observer { (transaction, encodeUrl) -> populateUI(transaction, encodeUrl) },
         )
+    }
 
-        overviewBinding.setupMapRemote.setOnClickListener {
-            val transaction = viewModel.transaction.value ?: return@setOnClickListener
-            // `url` is decoded, which can't be turned back into the URL of the call, e.g. with %2F in its path.
-            val requestUrl = transaction.encodedUrl ?: return@setOnClickListener
-            val method = transaction.method ?: return@setOnClickListener
-            MapRemoteRuleEditActivity.start(
-                requireContext(),
-                requestUrl,
-                method,
-                isNetworkInterceptor = transaction.isNetworkInterceptor,
-            )
-        }
+    private fun setUpMapRemote() {
+        val transaction = viewModel.transaction.value ?: return
+        // `url` is decoded, which can't be turned back into the URL of the call, e.g. with %2F in its path.
+        val requestUrl = transaction.encodedUrl ?: return
+        val method = transaction.method ?: return
+        MapRemoteRuleEditActivity.start(
+            requireContext(),
+            requestUrl,
+            method,
+            isNetworkInterceptor = transaction.isNetworkInterceptor,
+        )
     }
 
     private fun populateUI(
