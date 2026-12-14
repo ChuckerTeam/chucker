@@ -67,6 +67,20 @@
         tools:visibility="visible" />
 
     <TextView
+        android:id="@+id/sseInfo"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:ellipsize="end"
+        android:maxLines="1"
+        android:textAppearance="@style/Chucker.TextAppearance.Label"
+        android:visibility="gone"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="@+id/path"
+        app:layout_constraintTop_toBottomOf="@+id/graphqlPath"
+        tools:text="SSE | 12 events (live)"
+        tools:visibility="visible" />
+
+    <TextView
         android:id="@+id/host"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
@@ -75,7 +89,7 @@
         android:maxLines="2"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toEndOf="@+id/ssl"
-        app:layout_constraintTop_toBottomOf="@+id/graphqlPath"
+        app:layout_constraintTop_toBottomOf="@+id/sseInfo"
         app:layout_goneMarginStart="0dp"
         tools:text="example.com" />
 
