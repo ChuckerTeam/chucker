@@ -22,7 +22,7 @@ fragment = "1.9.1"
 room = "2.7.2"
 lifecycle = "2.11.1"
 paletteKtx = "1.1.0"
-androidxConcurrentFutures = "1.2.0"
+androidxConcurrentFutures = "1.3.0"
 
 # Networking
 gson = "2.15.0"
