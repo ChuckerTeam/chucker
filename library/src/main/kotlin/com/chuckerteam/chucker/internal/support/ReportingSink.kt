@@ -35,6 +35,9 @@ internal class ReportingSink(
         source: Buffer,
         byteCount: Long,
     ) {
+        if (byteCount < 0L || byteCount > source.size) {
+            throw ArrayIndexOutOfBoundsException("size=${source.size} offset=0 byteCount=$byteCount")
+        }
         val previousTotalByteCount = totalByteCount
         totalByteCount += byteCount
         val sizeBefore = source.size
@@ -57,7 +60,7 @@ internal class ReportingSink(
             }
         } finally {
             val consumed = (sizeBefore - source.size).coerceAtLeast(0L)
-            val remaining = (byteCount - consumed).coerceAtLeast(0L).coerceAtMost(source.size)
+            val remaining = byteCount - consumed
             if (remaining > 0L) {
                 source.skip(remaining)
             }

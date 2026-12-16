@@ -9,6 +9,7 @@ import okio.Timeout
 import okio.buffer
 import okio.source
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
 import org.junit.jupiter.api.io.TempDir
 import java.io.File
 import java.io.FileNotFoundException
@@ -99,6 +100,34 @@ internal class ReportingSinkTest {
         assertThat(failInput.readUtf8()).isEqualTo(tail.readUtf8())
     }
 
+    @Test
+    fun `write rejects oversized or negative byteCount without draining source or updating totalByteCount`(
+        @TempDir tempDir: File,
+    ) {
+        val reportingSink = ReportingSink(File(tempDir, "limited"), reportingCallback, writeByteLimit = 5L)
+        val initial = Buffer().writeUtf8("0123456789")
+        reportingSink.write(initial, 10L)
+
+        // Past writeByteLimit: oversized and negative counts must throw and leave source untouched
+        val extra = Buffer().writeUtf8("abc")
+        assertThrows<ArrayIndexOutOfBoundsException> { reportingSink.write(extra, 10L) }
+        assertThrows<ArrayIndexOutOfBoundsException> { reportingSink.write(extra, -1L) }
+        assertThat(extra.readUtf8()).isEqualTo("abc")
+
+        // Failed sink: oversized count must also throw without draining source
+        val missingDir = File(tempDir, "missing").apply { assertThat(tempDir.deleteRecursively()).isTrue() }
+        val failedCallback = TestReportingCallback()
+        val failedSink = ReportingSink(missingDir, failedCallback)
+        val failBuf = Buffer().writeUtf8("keep")
+        assertThrows<ArrayIndexOutOfBoundsException> { failedSink.write(failBuf, 99L) }
+        assertThat(failBuf.readUtf8()).isEqualTo("keep")
+
+        reportingSink.close()
+        assertThat(reportingCallback.closedByteCount).isEqualTo(10L)
+        failedSink.close()
+        assertThat(failedCallback.closedByteCount).isEqualTo(0L)
+    }
+
     private class TestSource(
         contentLength: Int = 1_000,
     ) : Source {
@@ -121,6 +150,8 @@ internal class ReportingSinkTest {
         var exception: IOException? = null
         var isSuccess = false
             private set
+        var closedByteCount = -1L
+            private set
 
         override fun onClosed(
             file: File?,
@@ -128,6 +159,7 @@ internal class ReportingSinkTest {
         ) {
             isSuccess = true
             this.file = file
+            closedByteCount = sourceByteCount
         }
 
         override fun onFailure(
