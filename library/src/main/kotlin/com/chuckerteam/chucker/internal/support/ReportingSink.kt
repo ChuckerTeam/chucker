@@ -37,21 +37,30 @@ internal class ReportingSink(
     ) {
         val previousTotalByteCount = totalByteCount
         totalByteCount += byteCount
-        if (isFailure || previousTotalByteCount >= writeByteLimit) return
-
-        val bytesToWrite =
-            if (previousTotalByteCount + byteCount <= writeByteLimit) {
-                byteCount
-            } else {
-                writeByteLimit - previousTotalByteCount
-            }
-
-        if (bytesToWrite == 0L) return
-
+        val sizeBefore = source.size
         try {
-            downstream?.write(source, bytesToWrite)
-        } catch (e: IOException) {
-            callDownstreamFailure(e)
+            if (isFailure || previousTotalByteCount >= writeByteLimit) return
+
+            val bytesToWrite =
+                if (previousTotalByteCount + byteCount <= writeByteLimit) {
+                    byteCount
+                } else {
+                    writeByteLimit - previousTotalByteCount
+                }
+
+            if (bytesToWrite == 0L) return
+
+            try {
+                downstream?.write(source, bytesToWrite)
+            } catch (e: IOException) {
+                callDownstreamFailure(e)
+            }
+        } finally {
+            val consumed = (sizeBefore - source.size).coerceAtLeast(0L)
+            val remaining = (byteCount - consumed).coerceAtLeast(0L).coerceAtMost(source.size)
+            if (remaining > 0L) {
+                source.skip(remaining)
+            }
         }
     }
 

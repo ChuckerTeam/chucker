@@ -77,6 +77,28 @@ internal class ReportingSinkTest {
         }
     }
 
+    @Test
+    fun `write consumes exact byteCount past writeByteLimit and on failure while preserving trailing bytes`(
+        @TempDir tempDir: File,
+    ) {
+        val reportingSink = ReportingSink(File(tempDir, "limited"), reportingCallback, writeByteLimit = 5L)
+        val buffer = Buffer().writeUtf8("0123456789TRAILING")
+
+        reportingSink.write(buffer, 10L)
+        assertThat(buffer.snapshot().utf8()).isEqualTo("TRAILING")
+
+        reportingSink.write(Buffer().writeUtf8("EXTRA"), 5L)
+        reportingSink.close()
+
+        val tail = Buffer().writeUtf8("KEEP_ME")
+        assertThat(buffer.readUtf8()).isEqualTo("TRAILING")
+        val failedDir = File(tempDir, "missing").apply { assertThat(tempDir.deleteRecursively()).isTrue() }
+        val failedSink = ReportingSink(failedDir, reportingCallback, writeByteLimit = 50L)
+        val failInput = Buffer().writeUtf8("12345KEEP_ME")
+        failedSink.write(failInput, 5L)
+        assertThat(failInput.readUtf8()).isEqualTo(tail.readUtf8())
+    }
+
     private class TestSource(
         contentLength: Int = 1_000,
     ) : Source {
