@@ -67,6 +67,10 @@ internal class HttpTransaction(
     @ColumnInfo(name = "sseEventCount") var sseEventCount: Int = 0,
     @ColumnInfo(name = "sseStreamClosed") var sseStreamClosed: Boolean = false,
     @ColumnInfo(name = "sseEventsTruncated") var sseEventsTruncated: Boolean = false,
+    @ColumnInfo(name = "mappedUrl") var mappedUrl: String? = null,
+    @ColumnInfo(name = "isMapRemoteIgnored") var isMapRemoteIgnored: Boolean = false,
+    @ColumnInfo(name = "encodedUrl") var encodedUrl: String? = null,
+    @ColumnInfo(name = "isNetworkInterceptor") var isNetworkInterceptor: Boolean = false,
 ) {
     @Ignore
     constructor() : this(
@@ -272,6 +276,7 @@ internal class HttpTransaction(
         // Decoding turns %26 into & and %2B into +, so the original URL could not be restored from it
         url = FormattedUrl.fromHttpUrl(httpUrl, encoded = true).url
         val formattedUrl = FormattedUrl.fromHttpUrl(httpUrl, encoded = false)
+        encodedUrl = httpUrl.toString()
         host = formattedUrl.host
         path = formattedUrl.pathWithQuery
         scheme = formattedUrl.scheme
@@ -340,7 +345,11 @@ internal class HttpTransaction(
             (isSse == other.isSse) &&
             (sseEventCount == other.sseEventCount) &&
             (sseStreamClosed == other.sseStreamClosed) &&
-            (sseEventsTruncated == other.sseEventsTruncated)
+            (sseEventsTruncated == other.sseEventsTruncated) &&
+            (mappedUrl == other.mappedUrl) &&
+            (isMapRemoteIgnored == other.isMapRemoteIgnored) &&
+            (encodedUrl == other.encodedUrl) &&
+            (isNetworkInterceptor == other.isNetworkInterceptor)
     }
 
     fun copyForUpdate(): HttpTransaction =
@@ -380,5 +389,9 @@ internal class HttpTransaction(
             sseEventCount = sseEventCount,
             sseStreamClosed = sseStreamClosed,
             sseEventsTruncated = sseEventsTruncated,
+            mappedUrl = mappedUrl,
+            isMapRemoteIgnored = isMapRemoteIgnored,
+            encodedUrl = encodedUrl,
+            isNetworkInterceptor = isNetworkInterceptor,
         )
 }

@@ -7,7 +7,7 @@ import androidx.room.RoomDatabase
 import com.chuckerteam.chucker.internal.data.entity.HttpTransaction
 import com.chuckerteam.chucker.internal.data.entity.SseEvent
 
-@Database(entities = [HttpTransaction::class, SseEvent::class], version = 12, exportSchema = false)
+@Database(entities = [HttpTransaction::class, SseEvent::class], version = 13, exportSchema = false)
 internal abstract class ChuckerDatabase : RoomDatabase() {
     abstract fun transactionDao(): HttpTransactionDao
 
