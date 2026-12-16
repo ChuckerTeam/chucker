@@ -43,4 +43,10 @@
         android:visible="false"
         app:showAsAction="ifRoom">
     </item>
+    <!-- Shown by the Overview tab only, so that it doesn't push the actions of the other tabs to the overflow. -->
+    <item
+        android:id="@+id/map_remote"
+        android:title="@string/chucker_map_remote_setup"
+        android:visible="false"
+        app:showAsAction="never" />
 </menu>

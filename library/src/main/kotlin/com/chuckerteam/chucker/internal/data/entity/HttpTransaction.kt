@@ -156,7 +156,7 @@ internal class HttpTransaction(
         }
 
     val isSsl: Boolean
-        get() = scheme.equals("https", ignoreCase = true)
+        get() = (mappedUrl?.substringBefore(':') ?: scheme).equals("https", ignoreCase = true)
 
     val responseImageBitmap: Bitmap?
         get() {

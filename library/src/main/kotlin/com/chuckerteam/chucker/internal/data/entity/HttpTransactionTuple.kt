@@ -29,8 +29,9 @@ internal data class HttpTransactionTuple(
     @ColumnInfo(name = "sseEventCount") var sseEventCount: Int = 0,
     @ColumnInfo(name = "sseStreamClosed") var sseStreamClosed: Boolean = false,
     @ColumnInfo(name = "sseEventsTruncated") var sseEventsTruncated: Boolean = false,
+    @ColumnInfo(name = "mappedUrl") var mappedUrl: String? = null,
 ) {
-    val isSsl: Boolean get() = scheme.equals("https", ignoreCase = true)
+    val isSsl: Boolean get() = (mappedUrl?.substringBefore(':') ?: scheme).equals("https", ignoreCase = true)
 
     val status: HttpTransaction.Status
         get() =
