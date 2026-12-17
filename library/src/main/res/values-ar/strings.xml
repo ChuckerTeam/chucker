@@ -80,4 +80,22 @@
     <string name="chucker_copy_formatted">نسخ منسق</string>
     <string name="chucker_request_copied_formatted">تم نسخ الطلب المنسق</string>
     <string name="chucker_response_copied_formatted">تم نسخ الاستجابة المنسقة</string>
+    <plurals name="chucker_sse_event_count">
+        <item quantity="zero">%d حدث</item>
+        <item quantity="one">حدث واحد (%d)</item>
+        <item quantity="two">حدثان (%d)</item>
+        <item quantity="few">%d أحداث</item>
+        <item quantity="many">%d حدثًا</item>
+        <item quantity="other">%d حدث</item>
+    </plurals>
+    <string name="chucker_sse_row_live">SSE | %1$s (مباشر)</string>
+    <string name="chucker_events">الأحداث</string>
+    <string name="chucker_sse_header_live">مباشر | %1$s</string>
+    <string name="chucker_sse_header_closed">مغلق | %1$s</string>
+    <string name="chucker_sse_header_live_capped">مباشر | %1$s (بحد أقصى %2$d)</string>
+    <string name="chucker_sse_header_closed_capped">مغلق | %1$s (بحد أقصى %2$d)</string>
+    <string name="chucker_sse_events_empty_live">في انتظار الأحداث…</string>
+    <string name="chucker_sse_events_empty_closed">لم يتم استلام أي أحداث</string>
+    <string name="chucker_sse_search_no_matches">لا توجد أحداث مطابقة</string>
+    <string name="chucker_sse_event_copied">تم نسخ الحدث</string>
 </resources>

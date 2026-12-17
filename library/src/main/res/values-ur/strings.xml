@@ -80,4 +80,18 @@
     <string name="chucker_copy_formatted">فارمیٹ شدہ کاپی کریں</string>
     <string name="chucker_request_copied_formatted">فارمیٹ شدہ درخواست کاپی ہو گئی</string>
     <string name="chucker_response_copied_formatted">فارمیٹ شدہ جواب کاپی ہو گیا</string>
+    <plurals name="chucker_sse_event_count">
+        <item quantity="one">%d ایونٹ</item>
+        <item quantity="other">%d ایونٹس</item>
+    </plurals>
+    <string name="chucker_sse_row_live">SSE | %1$s (لائیو)</string>
+    <string name="chucker_events">ایونٹس</string>
+    <string name="chucker_sse_header_live">لائیو | %1$s</string>
+    <string name="chucker_sse_header_closed">بند | %1$s</string>
+    <string name="chucker_sse_header_live_capped">لائیو | %1$s (زیادہ سے زیادہ %2$d)</string>
+    <string name="chucker_sse_header_closed_capped">بند | %1$s (زیادہ سے زیادہ %2$d)</string>
+    <string name="chucker_sse_events_empty_live">ایونٹس کا انتظار ہے…</string>
+    <string name="chucker_sse_events_empty_closed">کوئی ایونٹ موصول نہیں ہوا</string>
+    <string name="chucker_sse_search_no_matches">کوئی مماثل ایونٹ نہیں</string>
+    <string name="chucker_sse_event_copied">ایونٹ کاپی ہو گیا</string>
 </resources>
