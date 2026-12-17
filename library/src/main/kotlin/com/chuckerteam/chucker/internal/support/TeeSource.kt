@@ -49,12 +49,17 @@ internal class TeeSource(
         } catch (_: IOException) {
             isFailure = true
             safeCloseSideStream()
+        } finally {
+            tempBuffer.clear()
         }
     }
 
     override fun close() {
-        safeCloseSideStream()
-        upstream.close()
+        try {
+            safeCloseSideStream()
+        } finally {
+            upstream.close()
+        }
     }
 
     private fun safeCloseSideStream() =
