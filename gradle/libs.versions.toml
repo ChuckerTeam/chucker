@@ -12,7 +12,7 @@ kotlinStdlib = "2.5.0"
 ksp = "2.3.16"
 
 # Google Libraries
-activity = "1.13.0"
+activity = "1.13.1"
 appCompat = "1.8.0"
 constraintLayout = "2.2.2"
 lifecycleLivedataKtx = "2.11.1"
