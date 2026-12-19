@@ -80,4 +80,17 @@
     <string name="chucker_copy_formatted">整形してコピー</string>
     <string name="chucker_request_copied_formatted">整形したリクエストをコピーしました</string>
     <string name="chucker_response_copied_formatted">整形したレスポンスをコピーしました</string>
+    <plurals name="chucker_sse_event_count">
+        <item quantity="other">%d 件のイベント</item>
+    </plurals>
+    <string name="chucker_sse_row_live">SSE | %1$s (ライブ)</string>
+    <string name="chucker_events">イベント</string>
+    <string name="chucker_sse_header_live">ライブ | %1$s</string>
+    <string name="chucker_sse_header_closed">終了 | %1$s</string>
+    <string name="chucker_sse_header_live_capped">ライブ | %1$s (上限 %2$d 件)</string>
+    <string name="chucker_sse_header_closed_capped">終了 | %1$s (上限 %2$d 件)</string>
+    <string name="chucker_sse_events_empty_live">イベントを待機中…</string>
+    <string name="chucker_sse_events_empty_closed">受信したイベントはありません</string>
+    <string name="chucker_sse_search_no_matches">一致するイベントがありません</string>
+    <string name="chucker_sse_event_copied">イベントをコピーしました</string>
 </resources>

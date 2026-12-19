@@ -66,6 +66,9 @@ class MainActivity : ComponentActivity() {
                     onDoGraphQL = {
                         GraphQlTask(client).run()
                     },
+                    onDoSse = {
+                        SseHttpTask(client).run()
+                    },
                     onLaunchChucker = {
                         launchChuckerDirectly()
                     },

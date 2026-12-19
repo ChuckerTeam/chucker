@@ -80,4 +80,20 @@
     <string name="chucker_copy_formatted">Копировать с форматированием</string>
     <string name="chucker_request_copied_formatted">Запрос скопирован с форматированием</string>
     <string name="chucker_response_copied_formatted">Ответ скопирован с форматированием</string>
+    <plurals name="chucker_sse_event_count">
+        <item quantity="one">%d событие</item>
+        <item quantity="few">%d события</item>
+        <item quantity="many">%d событий</item>
+        <item quantity="other">%d событий</item>
+    </plurals>
+    <string name="chucker_sse_row_live">SSE | %1$s (live)</string>
+    <string name="chucker_events">События</string>
+    <string name="chucker_sse_header_live">Live | %1$s</string>
+    <string name="chucker_sse_header_closed">Закрыто | %1$s</string>
+    <string name="chucker_sse_header_live_capped">Live | %1$s (лимит %2$d)</string>
+    <string name="chucker_sse_header_closed_capped">Закрыто | %1$s (лимит %2$d)</string>
+    <string name="chucker_sse_events_empty_live">Ожидание событий…</string>
+    <string name="chucker_sse_events_empty_closed">События не получены</string>
+    <string name="chucker_sse_search_no_matches">Нет подходящих событий</string>
+    <string name="chucker_sse_event_copied">Событие скопировано</string>
 </resources>

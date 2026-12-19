@@ -8,6 +8,7 @@ Please add your entries according to this format.
 ### Added
 
 -   Added Brazilian Portuguese translation
+-   Added non-blocking Server-Sent Events (`text/event-stream`) inspection with live event counts and a dedicated Events timeline tab [#1726]
 
 ### Fixed
 

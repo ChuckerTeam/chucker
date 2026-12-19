@@ -80,4 +80,18 @@
     <string name="chucker_request_copied_formatted">फ़ॉर्मैट किया हुआ अनुरोध कॉपी हो गया</string>
     <string name="chucker_response_copied_formatted">फ़ॉर्मैट की हुई प्रतिक्रिया कॉपी हो गई</string>
     <string name="chucker_host_ip">होस्ट IP</string>
+    <plurals name="chucker_sse_event_count">
+        <item quantity="one">%d इवेंट</item>
+        <item quantity="other">%d इवेंट</item>
+    </plurals>
+    <string name="chucker_sse_row_live">SSE | %1$s (लाइव)</string>
+    <string name="chucker_events">इवेंट्स</string>
+    <string name="chucker_sse_header_live">लाइव | %1$s</string>
+    <string name="chucker_sse_header_closed">बंद | %1$s</string>
+    <string name="chucker_sse_header_live_capped">लाइव | %1$s (%2$d पर सीमित)</string>
+    <string name="chucker_sse_header_closed_capped">बंद | %1$s (%2$d पर सीमित)</string>
+    <string name="chucker_sse_events_empty_live">इवेंट्स की प्रतीक्षा हो रही है…</string>
+    <string name="chucker_sse_events_empty_closed">कोई इवेंट प्राप्त नहीं हुआ</string>
+    <string name="chucker_sse_search_no_matches">कोई मेल खाने वाला इवेंट नहीं</string>
+    <string name="chucker_sse_event_copied">इवेंट कॉपी हो गया</string>
 </resources>

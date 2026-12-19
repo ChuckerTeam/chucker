@@ -81,4 +81,22 @@
     <string name="chucker_copy_formatted">Copy Formatted</string>
     <string name="chucker_request_copied_formatted">Formatted Request Copied</string>
     <string name="chucker_response_copied_formatted">Formatted Response Copied</string>
+    <plurals name="chucker_sse_event_count">
+        <item quantity="one">%d event</item>
+        <item quantity="other">%d events</item>
+    </plurals>
+    <string name="chucker_sse_row_live">SSE | %1$s (live)</string>
+    <string name="chucker_sse_row_closed" translatable="false">SSE | %1$s</string>
+    <string name="chucker_events">Events</string>
+    <string name="chucker_sse_header_live">Live | %1$s</string>
+    <string name="chucker_sse_header_closed">Closed | %1$s</string>
+    <string name="chucker_sse_header_live_capped">Live | %1$s (capped at %2$d)</string>
+    <string name="chucker_sse_header_closed_capped">Closed | %1$s (capped at %2$d)</string>
+    <string name="chucker_sse_event_offset" translatable="false">+%1$d ms</string>
+    <string name="chucker_sse_event_type" translatable="false">event: %1$s</string>
+    <string name="chucker_sse_event_id" translatable="false">id: %1$s</string>
+    <string name="chucker_sse_events_empty_live">Waiting for events…</string>
+    <string name="chucker_sse_events_empty_closed">No events received</string>
+    <string name="chucker_sse_search_no_matches">No matching events</string>
+    <string name="chucker_sse_event_copied">Event Copied</string>
 </resources>
