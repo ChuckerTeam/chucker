@@ -23,12 +23,20 @@ internal fun Sharable.toSharableUtf8Content(context: Context) =
         .buffer()
         .use(BufferedSource::readUtf8)
 
+// The text is parceled as UTF-16 and the chooser copies it into ClipData as well,
+// so this keeps the Intent well under the 1MB Binder transaction limit.
+internal const val MAX_SHARE_TEXT_LENGTH = 100_000
+
+/**
+ * Returns null when the text is too long to fit in an Intent. Share it as a file instead.
+ */
 internal suspend fun Sharable.shareAsUtf8Text(
     activity: Activity,
     intentTitle: String,
     intentSubject: String,
-): Intent {
+): Intent? {
     val content = withContext(Dispatchers.Default) { toSharableUtf8Content(activity) }
+    if (content.length > MAX_SHARE_TEXT_LENGTH) return null
     return ShareCompat
         .IntentBuilder(activity)
         .setType("text/plain")

@@ -81,7 +81,21 @@ internal class TransactionActivity : BaseChuckerActivity() {
     override fun onCreateOptionsMenu(menu: Menu): Boolean {
         menuInflater.inflate(R.menu.chucker_transaction, menu)
         setUpUrlEncoding(menu)
+        setUpShareAsText(menu)
         return super.onCreateOptionsMenu(menu)
+    }
+
+    private fun setUpShareAsText(menu: Menu) {
+        val shareTextMenuItem = menu.findItem(R.id.share_text)
+        val shareCurlMenuItem = menu.findItem(R.id.share_curl)
+        viewModel.isShareAsTextAvailable.observe(
+            this,
+            Observer { available -> shareTextMenuItem.isVisible = available },
+        )
+        viewModel.isShareAsCurlAvailable.observe(
+            this,
+            Observer { available -> shareCurlMenuItem.isVisible = available },
+        )
     }
 
     private fun setUpUrlEncoding(menu: Menu) {
@@ -147,7 +161,11 @@ internal class TransactionActivity : BaseChuckerActivity() {
                     intentTitle = getString(R.string.chucker_share_transaction_title),
                     intentSubject = getString(R.string.chucker_share_transaction_subject),
                 )
-            startActivity(shareIntent)
+            if (shareIntent != null) {
+                startActivity(shareIntent)
+            } else {
+                shareTransactionAsFile(EXPORT_TXT_FILE_NAME) { block(it) }
+            }
         }
         return true
     }

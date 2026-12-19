@@ -9,6 +9,8 @@ Please add your entries according to this format.
 
 ### Fixed
 
+-   Fixed "Share as text" and "Share as cURL" crashing with `TransactionTooLargeException` on large payloads. They are hidden for large transactions and fall back to sharing a file if the text is still too long [#1160]
+
 ### Dependency Updates
 
 -   Updated AndroidX Lifecycle to 2.11.1, Compose BOM to 2026.12.00, OkHttp and logging-interceptor to 5.5.1, Palette KTX to 1.1.0, and Cronet OkHttp to 0.1.2 [#1727]
@@ -680,6 +682,7 @@ Initial release.
 [#988]: https://github.com/ChuckerTeam/chucker/pull/988
 [#1038]: https://github.com/ChuckerTeam/chucker/pull/1038
 [#1076]: https://github.com/ChuckerTeam/chucker/pull/1076
+[#1160]: https://github.com/ChuckerTeam/chucker/issues/1160
 [#1165]: https://github.com/ChuckerTeam/chucker/pull/1165
 [#1166]: https://github.com/ChuckerTeam/chucker/pull/1166
 [#1180]: https://github.com/ChuckerTeam/chucker/pull/1180
