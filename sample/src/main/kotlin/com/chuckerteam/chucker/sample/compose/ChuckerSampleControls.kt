@@ -56,6 +56,7 @@ internal fun ChuckerSampleControls(
     onExportToHarFile: () -> Unit,
     isChuckerInOpMode: Boolean,
     isExpandedWidth: Boolean = false,
+    onDoSse: () -> Unit = {},
 ) {
     val modifier =
         if (isExpandedWidth) {
@@ -110,11 +111,13 @@ internal fun ChuckerSampleControls(
         listOf(
             ChuckerTestTags.CONTROLS_DO_HTTP_BUTTON,
             ChuckerTestTags.CONTROLS_DO_GRAPHQL_BUTTON,
+            ChuckerTestTags.CONTROLS_DO_SSE_BUTTON,
         )
 
     listOf(
         stringResource(R.string.do_http_activity) to onDoHttp,
         stringResource(R.string.do_graphql_activity) to onDoGraphQL,
+        stringResource(R.string.do_sse_activity) to onDoSse,
     ).forEachIndexed { index, (label, action) ->
         Button(
             onClick = action,

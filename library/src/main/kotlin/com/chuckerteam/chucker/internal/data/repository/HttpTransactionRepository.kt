@@ -3,6 +3,7 @@ package com.chuckerteam.chucker.internal.data.repository
 import androidx.lifecycle.LiveData
 import com.chuckerteam.chucker.internal.data.entity.HttpTransaction
 import com.chuckerteam.chucker.internal.data.entity.HttpTransactionTuple
+import com.chuckerteam.chucker.internal.data.entity.SseEvent
 
 /**
  * Repository Interface representing all the operations that are needed to let Chucker work
@@ -46,4 +47,11 @@ internal interface HttpTransactionRepository {
      * @return A list of [HttpTransaction] matching the given IDs.
      */
     suspend fun getSelectedTransactions(selectedTransactions: List<Long>): List<HttpTransaction>
+
+    suspend fun updateTransactionAndInsertSseEvents(
+        transaction: HttpTransaction,
+        events: List<SseEvent>,
+    ): Int
+
+    fun getSseEvents(transactionId: Long): LiveData<List<SseEvent>>
 }

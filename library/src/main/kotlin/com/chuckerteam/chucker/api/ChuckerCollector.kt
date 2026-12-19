@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.Uri
 import com.chuckerteam.chucker.R
 import com.chuckerteam.chucker.internal.data.entity.HttpTransaction
+import com.chuckerteam.chucker.internal.data.entity.SseEvent
 import com.chuckerteam.chucker.internal.data.har.log.Creator
 import com.chuckerteam.chucker.internal.data.repository.RepositoryProvider
 import com.chuckerteam.chucker.internal.support.HarUtils
@@ -11,11 +12,13 @@ import com.chuckerteam.chucker.internal.support.JsonConverter
 import com.chuckerteam.chucker.internal.support.NotificationHelper
 import com.chuckerteam.chucker.internal.support.TransactionDetailsHarSharable
 import com.chuckerteam.chucker.internal.support.TransactionListDetailsSharable
+import com.chuckerteam.chucker.internal.support.TransactionWriteQueue
 import com.chuckerteam.chucker.internal.support.writeToFile
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 /**
  * The collector responsible of collecting data from a [ChuckerInterceptor] and
@@ -38,6 +41,12 @@ public class ChuckerCollector
         private val retentionManager: RetentionManager = RetentionManager(context, retentionPeriod)
         private val notificationHelper: NotificationHelper = NotificationHelper(context)
         private val scope = MainScope()
+        private val writeQueue =
+            TransactionWriteQueue(
+                scope = scope,
+                ioDispatcher = Dispatchers.IO,
+                repositoryProvider = { RepositoryProvider.transaction() },
+            )
 
         init {
             RepositoryProvider.initialize(context)
@@ -49,17 +58,15 @@ public class ChuckerCollector
          * @param transaction The HTTP transaction sent
          */
         internal fun onRequestSent(transaction: HttpTransaction) {
-            scope.launch {
-                withContext(Dispatchers.IO) {
-                    RepositoryProvider.transaction().insertTransaction(transaction)
-                }
-
+            writeQueue.enqueueInsert(transaction) { inserted ->
                 if (showNotification) {
-                    notificationHelper.show(transaction)
+                    scope.launch {
+                        notificationHelper.show(inserted)
+                    }
                 }
-                withContext(Dispatchers.IO) {
-                    retentionManager.doMaintenance()
-                }
+            }
+            writeQueue.enqueueMaintenance {
+                retentionManager.doMaintenance()
             }
         }
 
@@ -69,16 +76,48 @@ public class ChuckerCollector
          * @param transaction The sent HTTP transaction completed with the response
          */
         internal fun onResponseReceived(transaction: HttpTransaction) {
-            scope.launch {
-                val updated =
-                    withContext(Dispatchers.IO) {
-                        RepositoryProvider.transaction().updateTransaction(transaction)
-                    }
+            writeQueue.enqueueUpdate(transaction) { updated ->
                 if (showNotification && updated > 0) {
-                    notificationHelper.show(transaction)
+                    scope.launch {
+                        notificationHelper.show(transaction)
+                    }
                 }
             }
         }
+
+        /**
+         * Persists incremental SSE events and a point-in-time [snapshot] of [liveTransaction].
+         * Enqueued synchronously onto [writeQueue] so [liveTransaction].id from [onRequestSent]
+         * is assigned before updates run and pending updates are coalesced per transaction.
+         */
+        internal fun onSseEvents(
+            liveTransaction: HttpTransaction,
+            snapshot: HttpTransaction,
+            events: List<SseEvent>,
+            showNotification: Boolean = false,
+        ) {
+            writeQueue.enqueueSseUpdate(
+                liveTransaction = liveTransaction,
+                snapshot = snapshot,
+                events = events,
+                showNotification = showNotification,
+            ) { persistedSnapshot, updatedRows, shouldNotify ->
+                if (shouldNotify && this@ChuckerCollector.showNotification && updatedRows > 0) {
+                    scope.launch {
+                        notificationHelper.show(persistedSnapshot)
+                    }
+                }
+            }
+        }
+
+        internal fun scheduleSseFlush(
+            delayMs: Long,
+            action: () -> Unit,
+        ): Job =
+            scope.launch(Dispatchers.Default) {
+                delay(delayMs)
+                action()
+            }
 
         /**
          * Export the Chucker transactions to a file. Please note that this function is blocking
