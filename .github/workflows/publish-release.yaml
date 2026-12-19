@@ -4,6 +4,9 @@ on:
     tags:
       - '*'
 
+permissions:
+  contents: read
+
 jobs:
   publish:
     if: ${{ github.repository == 'ChuckerTeam/chucker'}}

@@ -1,6 +1,9 @@
 name: Close and Release Repository
 on: workflow_dispatch
 
+permissions:
+  contents: read
+
 jobs:
   publish:
     runs-on: [ubuntu-latest]
