@@ -1,6 +1,7 @@
 package com.chuckerteam.chucker.internal.support
 
 import okhttp3.Headers
+import okhttp3.MediaType.Companion.toMediaTypeOrNull
 import okhttp3.Response
 import okio.Source
 import okio.buffer
@@ -49,6 +50,13 @@ internal val Response.contentType: String?
         return this.header("Content-Type")
     }
 
+internal val Response.isEventStream: Boolean
+    get() {
+        val mediaType = body?.contentType() ?: contentType?.toMediaTypeOrNull() ?: return false
+        return mediaType.type.equals("text", ignoreCase = true) &&
+            mediaType.subtype.equals("event-stream", ignoreCase = true)
+    }
+
 private val Headers.containsGzip: Boolean
     get() {
         return this["Content-Encoding"].equals("gzip", ignoreCase = true)
@@ -58,6 +66,9 @@ private val Headers.containsBrotli: Boolean
     get() {
         return this["Content-Encoding"].equals("br", ignoreCase = true)
     }
+
+internal val Headers.isCompressed: Boolean
+    get() = containsGzip || containsBrotli
 
 private val supportedEncodings = listOf("identity", "gzip", "br")
 
