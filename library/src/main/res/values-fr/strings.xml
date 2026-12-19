@@ -80,4 +80,19 @@
     <string name="chucker_copy_formatted">Copie formattée</string>
     <string name="chucker_request_copied_formatted">Requête formatée copiée</string>
     <string name="chucker_response_copied_formatted">Réponse formatée copiée</string>
+    <plurals name="chucker_sse_event_count">
+        <item quantity="one">%d événement</item>
+        <item quantity="many">%d événements</item>
+        <item quantity="other">%d événements</item>
+    </plurals>
+    <string name="chucker_sse_row_live">SSE | %1$s (en direct)</string>
+    <string name="chucker_events">Événements</string>
+    <string name="chucker_sse_header_live">En direct | %1$s</string>
+    <string name="chucker_sse_header_closed">Fermé | %1$s</string>
+    <string name="chucker_sse_header_live_capped">En direct | %1$s (limité à %2$d)</string>
+    <string name="chucker_sse_header_closed_capped">Fermé | %1$s (limité à %2$d)</string>
+    <string name="chucker_sse_events_empty_live">En attente d’événements…</string>
+    <string name="chucker_sse_events_empty_closed">Aucun événement reçu</string>
+    <string name="chucker_sse_search_no_matches">Aucun événement correspondant</string>
+    <string name="chucker_sse_event_copied">Événement copié</string>
 </resources>

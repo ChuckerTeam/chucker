@@ -7,6 +7,8 @@ Please add your entries according to this format.
 
 ### Added
 
+-   Added non-blocking Server-Sent Events (`text/event-stream`) inspection with live event counts and a dedicated Events timeline tab [#1726]
+
 ### Fixed
 
 -   Fixed "Share as text" and "Share as cURL" crashing with `TransactionTooLargeException` on large payloads. They are hidden for large transactions and fall back to sharing a file if the text is still too long [#1160]

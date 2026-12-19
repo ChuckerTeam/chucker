@@ -4,8 +4,10 @@ import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.distinctUntilChanged
 import androidx.lifecycle.map
 import com.chuckerteam.chucker.internal.data.entity.HttpTransaction
+import com.chuckerteam.chucker.internal.data.entity.SseEvent
 import com.chuckerteam.chucker.internal.data.repository.RepositoryProvider
 import com.chuckerteam.chucker.internal.support.combineLatest
 
@@ -62,6 +64,14 @@ internal class TransactionViewModel(
         transaction.map { transaction ->
             transaction == null || transaction.requestTextLength() <= MAX_SHARE_AS_TEXT_LENGTH
         }
+
+    val isSseTransaction: LiveData<Boolean> =
+        transaction
+            .map { it?.isSse == true }
+            .distinctUntilChanged()
+
+    val sseEvents: LiveData<List<SseEvent>> =
+        RepositoryProvider.transaction().getSseEvents(transactionId)
 
     val formatRequestBody: LiveData<Boolean> =
         doesRequestBodyRequireEncoding
