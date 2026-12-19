@@ -63,6 +63,10 @@ internal class HttpTransaction(
     @ColumnInfo(name = "responseImageData") var responseImageData: ByteArray?,
     @ColumnInfo(name = "graphQlDetected") var graphQlDetected: Boolean = false,
     @ColumnInfo(name = "graphQlOperationName") var graphQlOperationName: String?,
+    @ColumnInfo(name = "mappedUrl") var mappedUrl: String? = null,
+    @ColumnInfo(name = "isMapRemoteIgnored") var isMapRemoteIgnored: Boolean = false,
+    @ColumnInfo(name = "encodedUrl") var encodedUrl: String? = null,
+    @ColumnInfo(name = "isNetworkInterceptor") var isNetworkInterceptor: Boolean = false,
 ) {
     @Ignore
     constructor() : this(
@@ -267,6 +271,7 @@ internal class HttpTransaction(
     fun populateUrl(httpUrl: HttpUrl): HttpTransaction {
         val formattedUrl = FormattedUrl.fromHttpUrl(httpUrl, encoded = false)
         url = formattedUrl.url
+        encodedUrl = httpUrl.toString()
         host = formattedUrl.host
         path = formattedUrl.pathWithQuery
         scheme = formattedUrl.scheme
@@ -331,6 +336,10 @@ internal class HttpTransaction(
             (isResponseBodyEncoded == other.isResponseBodyEncoded) &&
             (responseImageData?.contentEquals(other.responseImageData ?: byteArrayOf()) != false) &&
             (graphQlOperationName == other.graphQlOperationName) &&
-            (graphQlDetected == other.graphQlDetected)
+            (graphQlDetected == other.graphQlDetected) &&
+            (mappedUrl == other.mappedUrl) &&
+            (isMapRemoteIgnored == other.isMapRemoteIgnored) &&
+            (encodedUrl == other.encodedUrl) &&
+            (isNetworkInterceptor == other.isNetworkInterceptor)
     }
 }
