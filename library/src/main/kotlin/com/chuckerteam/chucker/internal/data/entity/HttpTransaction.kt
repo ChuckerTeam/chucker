@@ -63,6 +63,10 @@ internal class HttpTransaction(
     @ColumnInfo(name = "responseImageData") var responseImageData: ByteArray?,
     @ColumnInfo(name = "graphQlDetected") var graphQlDetected: Boolean = false,
     @ColumnInfo(name = "graphQlOperationName") var graphQlOperationName: String?,
+    @ColumnInfo(name = "isSse") var isSse: Boolean = false,
+    @ColumnInfo(name = "sseEventCount") var sseEventCount: Int = 0,
+    @ColumnInfo(name = "sseStreamClosed") var sseStreamClosed: Boolean = false,
+    @ColumnInfo(name = "sseEventsTruncated") var sseEventsTruncated: Boolean = false,
 ) {
     @Ignore
     constructor() : this(
@@ -331,6 +335,49 @@ internal class HttpTransaction(
             (isResponseBodyEncoded == other.isResponseBodyEncoded) &&
             (responseImageData?.contentEquals(other.responseImageData ?: byteArrayOf()) != false) &&
             (graphQlOperationName == other.graphQlOperationName) &&
-            (graphQlDetected == other.graphQlDetected)
+            (graphQlDetected == other.graphQlDetected) &&
+            (isSse == other.isSse) &&
+            (sseEventCount == other.sseEventCount) &&
+            (sseStreamClosed == other.sseStreamClosed) &&
+            (sseEventsTruncated == other.sseEventsTruncated)
     }
+
+    fun copyForUpdate(): HttpTransaction =
+        HttpTransaction(
+            id = id,
+            requestDate = requestDate,
+            responseDate = responseDate,
+            tookMs = tookMs,
+            protocol = protocol,
+            method = method,
+            url = url,
+            hostIp = hostIp,
+            host = host,
+            path = path,
+            scheme = scheme,
+            responseTlsVersion = responseTlsVersion,
+            responseCipherSuite = responseCipherSuite,
+            requestPayloadSize = requestPayloadSize,
+            requestContentType = requestContentType,
+            requestHeaders = requestHeaders,
+            requestHeadersSize = requestHeadersSize,
+            requestBody = requestBody,
+            isRequestBodyEncoded = isRequestBodyEncoded,
+            responseCode = responseCode,
+            responseMessage = responseMessage,
+            error = error,
+            responsePayloadSize = responsePayloadSize,
+            responseContentType = responseContentType,
+            responseHeaders = responseHeaders,
+            responseHeadersSize = responseHeadersSize,
+            responseBody = responseBody,
+            isResponseBodyEncoded = isResponseBodyEncoded,
+            responseImageData = responseImageData,
+            graphQlDetected = graphQlDetected,
+            graphQlOperationName = graphQlOperationName,
+            isSse = isSse,
+            sseEventCount = sseEventCount,
+            sseStreamClosed = sseStreamClosed,
+            sseEventsTruncated = sseEventsTruncated,
+        )
 }

@@ -1,8 +1,10 @@
 package com.chuckerteam.chucker.internal.data.repository
 
 import androidx.lifecycle.LiveData
+import androidx.room.withTransaction
 import com.chuckerteam.chucker.internal.data.entity.HttpTransaction
 import com.chuckerteam.chucker.internal.data.entity.HttpTransactionTuple
+import com.chuckerteam.chucker.internal.data.entity.SseEvent
 import com.chuckerteam.chucker.internal.data.room.ChuckerDatabase
 import com.chuckerteam.chucker.internal.support.distinctUntilChanged
 
@@ -10,6 +12,7 @@ internal class HttpTransactionDatabaseRepository(
     private val database: ChuckerDatabase,
 ) : HttpTransactionRepository {
     private val transactionDao get() = database.transactionDao()
+    private val sseEventDao get() = database.sseEventDao()
 
     override fun getFilteredTransactionTuples(
         code: String,
@@ -62,4 +65,20 @@ internal class HttpTransactionDatabaseRepository(
 
     override suspend fun getSelectedTransactions(selectedTransactions: List<Long>): List<HttpTransaction> =
         transactionDao.getSelectedTransactions(selectedTransactions)
+
+    override suspend fun updateTransactionAndInsertSseEvents(
+        transaction: HttpTransaction,
+        events: List<SseEvent>,
+    ): Int =
+        database.withTransaction {
+            val updatedRows = transactionDao.update(transaction)
+            if (updatedRows > 0 && events.isNotEmpty()) {
+                val attachedEvents = events.map { it.copy(transactionId = transaction.id) }
+                sseEventDao.insertAll(attachedEvents)
+            }
+            updatedRows
+        }
+
+    override fun getSseEvents(transactionId: Long): LiveData<List<SseEvent>> =
+        sseEventDao.getByTransactionId(transactionId).distinctUntilChanged()
 }
