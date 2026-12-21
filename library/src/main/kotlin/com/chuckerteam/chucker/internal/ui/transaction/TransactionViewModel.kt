@@ -50,6 +50,19 @@ internal class TransactionViewModel(
 
     val transaction: LiveData<HttpTransaction?> = RepositoryProvider.transaction().getTransaction(transactionId)
 
+    // Sharing as text puts the whole payload in the share Intent, which crashes with
+    // TransactionTooLargeException once it gets close to the 1MB Binder limit (#1160).
+    val isShareAsTextAvailable: LiveData<Boolean> =
+        transaction.map { transaction ->
+            transaction == null ||
+                transaction.requestTextLength() + transaction.responseTextLength() <= MAX_SHARE_AS_TEXT_LENGTH
+        }
+
+    val isShareAsCurlAvailable: LiveData<Boolean> =
+        transaction.map { transaction ->
+            transaction == null || transaction.requestTextLength() <= MAX_SHARE_AS_TEXT_LENGTH
+        }
+
     val formatRequestBody: LiveData<Boolean> =
         doesRequestBodyRequireEncoding
             .combineLatest(encodeUrl) { requiresEncoding, encodeUrl ->
@@ -60,6 +73,16 @@ internal class TransactionViewModel(
 
     fun encodeUrl(encode: Boolean) {
         mutableEncodeUrl.value = encode
+    }
+
+    private fun HttpTransaction.requestTextLength(): Int = (requestHeaders?.length ?: 0) + (requestBody?.length ?: 0)
+
+    private fun HttpTransaction.responseTextLength(): Int = (responseHeaders?.length ?: 0) + (responseBody?.length ?: 0)
+
+    companion object {
+        // Checked against the stored text. Pretty printing can make the shared text a few times
+        // longer, so shareAsUtf8Text also checks the final length and falls back to a file.
+        internal const val MAX_SHARE_AS_TEXT_LENGTH = 50_000
     }
 }
 

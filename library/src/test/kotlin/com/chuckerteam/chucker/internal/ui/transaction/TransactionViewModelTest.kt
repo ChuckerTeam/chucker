@@ -7,6 +7,7 @@ import com.chuckerteam.chucker.internal.data.entity.HttpTransaction
 import com.chuckerteam.chucker.internal.data.entity.HttpTransactionTuple
 import com.chuckerteam.chucker.internal.data.repository.HttpTransactionRepository
 import com.chuckerteam.chucker.internal.data.repository.RepositoryProvider
+import com.chuckerteam.chucker.util.TestTransactionFactory
 import io.mockk.MockKAnnotations
 import io.mockk.every
 import io.mockk.impl.annotations.MockK
@@ -55,6 +56,12 @@ internal class TransactionViewModelTest {
     @MockK
     private lateinit var formatRequestBodyObserver: Observer<Boolean>
 
+    @MockK
+    private lateinit var shareAsTextAvailableObserver: Observer<Boolean>
+
+    @MockK
+    private lateinit var shareAsCurlAvailableObserver: Observer<Boolean>
+
     private val transaction = MutableLiveData<HttpTransaction?>()
 
     private lateinit var viewModel: TransactionViewModel
@@ -71,6 +78,8 @@ internal class TransactionViewModelTest {
         every { doesUrlRequireEncodingObserver.onChanged(any()) } just runs
         every { doesRequestBodyRequireEncodingObserver.onChanged(any()) } just runs
         every { formatRequestBodyObserver.onChanged(any()) } just runs
+        every { shareAsTextAvailableObserver.onChanged(any()) } just runs
+        every { shareAsCurlAvailableObserver.onChanged(any()) } just runs
         every { transactionRepository.getTransaction(any()) } returns transaction
         mockkObject(RepositoryProvider)
         every { RepositoryProvider.transaction() } returns transactionRepository
@@ -215,6 +224,82 @@ internal class TransactionViewModelTest {
         viewModel.encodeUrl(true)
         transaction.value = mockk { every { requestContentType } returns "x-www-form-urlencoded" }
         assertFalse(viewModel.formatRequestBody.value!!)
+    }
+
+    @Test
+    fun `share as text and curl are available until the transaction loads`() {
+        observeShareAvailability()
+        transaction.value = null
+
+        assertTrue(viewModel.isShareAsTextAvailable.value!!)
+        assertTrue(viewModel.isShareAsCurlAvailable.value!!)
+    }
+
+    @Test
+    fun `share as text and curl are available for small payloads`() {
+        observeShareAvailability()
+        transaction.value = TestTransactionFactory.createTransaction("POST").apply { requestBody = "{}" }
+
+        assertTrue(viewModel.isShareAsTextAvailable.value!!)
+        assertTrue(viewModel.isShareAsCurlAvailable.value!!)
+    }
+
+    @Test
+    fun `share as text is available at exactly the limit`() {
+        observeShareAvailability()
+        transaction.value =
+            TestTransactionFactory.createTransaction("GET").apply {
+                requestHeaders = "a".repeat(10)
+                requestBody = null
+                responseHeaders = null
+                responseBody = "a".repeat(TransactionViewModel.MAX_SHARE_AS_TEXT_LENGTH - 10)
+            }
+
+        assertTrue(viewModel.isShareAsTextAvailable.value!!)
+    }
+
+    @Test
+    fun `share as text is hidden for a large response but curl is not`() {
+        observeShareAvailability()
+        transaction.value =
+            TestTransactionFactory.createTransaction("GET").apply {
+                responseBody = "a".repeat(TransactionViewModel.MAX_SHARE_AS_TEXT_LENGTH + 1)
+            }
+
+        assertFalse(viewModel.isShareAsTextAvailable.value!!)
+        assertTrue(viewModel.isShareAsCurlAvailable.value!!)
+    }
+
+    @Test
+    fun `share as text is hidden when request and response together are too large`() {
+        observeShareAvailability()
+        val half = TransactionViewModel.MAX_SHARE_AS_TEXT_LENGTH / 2
+        transaction.value =
+            TestTransactionFactory.createTransaction("POST").apply {
+                requestBody = "a".repeat(half)
+                responseBody = "a".repeat(half + 1)
+            }
+
+        assertFalse(viewModel.isShareAsTextAvailable.value!!)
+        assertTrue(viewModel.isShareAsCurlAvailable.value!!)
+    }
+
+    @Test
+    fun `share as text and curl are hidden for a large request`() {
+        observeShareAvailability()
+        transaction.value =
+            TestTransactionFactory.createTransaction("POST").apply {
+                requestBody = "a".repeat(TransactionViewModel.MAX_SHARE_AS_TEXT_LENGTH + 1)
+                responseBody = null
+            }
+
+        assertFalse(viewModel.isShareAsTextAvailable.value!!)
+        assertFalse(viewModel.isShareAsCurlAvailable.value!!)
+    }
+
+    private fun observeShareAvailability() {
+        viewModel.isShareAsTextAvailable.observeForever(shareAsTextAvailableObserver)
+        viewModel.isShareAsCurlAvailable.observeForever(shareAsCurlAvailableObserver)
     }
 
     @Test
