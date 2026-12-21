@@ -4,7 +4,6 @@ import com.chuckerteam.chucker.internal.data.entity.HttpTransaction
 import com.chuckerteam.chucker.internal.data.entity.SseEvent
 import com.chuckerteam.chucker.internal.data.repository.HttpTransactionRepository
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.Channel
@@ -33,8 +32,6 @@ internal class TransactionWriteQueue(
     private var pendingMaintenance: WriteOp.Maintenance? = null
     private val wakeSignal = Channel<Unit>(Channel.CONFLATED)
     private var workerStarted = false
-    private var isExecuting = false
-    private val idleWaiters = mutableListOf<CompletableDeferred<Unit>>()
 
     fun enqueueInsert(
         transaction: HttpTransaction,
@@ -67,17 +64,11 @@ internal class TransactionWriteQueue(
                         existing.events.addAll(events.take(remaining))
                     }
                 }
-                if (liveTransaction.sseEventsTruncated) {
-                    existing.snapshot.sseEventsTruncated = true
-                }
                 existing.showNotification = existing.showNotification || showNotification
                 existing.onUpdated = onUpdated
             } else {
                 if (pending.size >= maxPendingOps && !makeRoomForSseUpdateLocked(liveTransaction, snapshot, events)) {
                     return
-                }
-                if (liveTransaction.sseEventsTruncated) {
-                    snapshot.sseEventsTruncated = true
                 }
                 val op =
                     WriteOp.SseUpdate(
@@ -100,20 +91,14 @@ internal class TransactionWriteQueue(
         snapshot: HttpTransaction,
         events: List<SseEvent>,
     ): Boolean {
-        if (!snapshot.sseStreamClosed) {
-            if (events.isNotEmpty()) {
-                liveTransaction.sseEventsTruncated = true
-            }
-            Logger.warn("Dropping live SSE update because write queue is full ($maxPendingOps)")
-            return false
-        }
-        if (evictOneLowPriorityOpLocked()) {
+        if (snapshot.sseStreamClosed && evictOneLowPriorityOpLocked()) {
             return true
         }
         if (events.isNotEmpty()) {
             liveTransaction.sseEventsTruncated = true
         }
-        Logger.warn("Dropping final SSE close update because queue is full of non-evictable ops ($maxPendingOps)")
+        val reason = if (snapshot.sseStreamClosed) "queue is full of non-evictable ops" else "write queue is full"
+        Logger.warn("Dropping SSE update because $reason ($maxPendingOps)")
         return false
     }
 
@@ -123,26 +108,28 @@ internal class TransactionWriteQueue(
             pendingMaintenance = null
             return true
         }
-        val countOnlyLive =
-            pending.firstOrNull {
-                it is WriteOp.SseUpdate && !it.snapshot.sseStreamClosed && it.events.isEmpty()
-            } as? WriteOp.SseUpdate
-        if (countOnlyLive != null) {
-            pending.remove(countOnlyLive)
-            pendingSseByTx.remove(countOnlyLive.liveTransaction)
-            return true
+        var eventBearingLive: WriteOp.SseUpdate? = null
+        for (op in pending) {
+            if (op !is WriteOp.SseUpdate || op.snapshot.sseStreamClosed) continue
+            if (op.events.isEmpty()) {
+                removeSseOpLocked(op)
+                return true
+            }
+            if (eventBearingLive == null) {
+                eventBearingLive = op
+            }
         }
-        val eventBearingLive =
-            pending.firstOrNull {
-                it is WriteOp.SseUpdate && !it.snapshot.sseStreamClosed
-            } as? WriteOp.SseUpdate
-        if (eventBearingLive != null) {
-            pending.remove(eventBearingLive)
-            pendingSseByTx.remove(eventBearingLive.liveTransaction)
-            eventBearingLive.liveTransaction.sseEventsTruncated = true
+        eventBearingLive?.let { op ->
+            removeSseOpLocked(op)
+            op.liveTransaction.sseEventsTruncated = true
             return true
         }
         return false
+    }
+
+    private fun removeSseOpLocked(op: WriteOp.SseUpdate) {
+        pending.remove(op)
+        pendingSseByTx.remove(op.liveTransaction)
     }
 
     fun enqueueMaintenance(action: suspend () -> Unit) {
@@ -162,17 +149,6 @@ internal class TransactionWriteQueue(
             ensureWorkerStartedLocked()
         }
         wakeSignal.trySend(Unit)
-    }
-
-    suspend fun drain() {
-        val deferred =
-            synchronized(lock) {
-                if (pending.isEmpty() && !isExecuting) {
-                    return
-                }
-                CompletableDeferred<Unit>().also { idleWaiters.add(it) }
-            }
-        deferred.await()
     }
 
     private fun enqueueOp(op: WriteOp) {
@@ -197,11 +173,7 @@ internal class TransactionWriteQueue(
                     wakeSignal.receive()
                     continue
                 }
-                try {
-                    executeOpSafely(op)
-                } finally {
-                    markOpFinishedAndNotifyLocked()
-                }
+                executeOpSafely(op)
             }
         }
     }
@@ -209,7 +181,6 @@ internal class TransactionWriteQueue(
     private fun pollNextOpLocked(): WriteOp? =
         synchronized(lock) {
             val op = pending.removeFirstOrNull() ?: return@synchronized null
-            isExecuting = true
             when (op) {
                 is WriteOp.SseUpdate -> pendingSseByTx.remove(op.liveTransaction)
                 is WriteOp.Maintenance -> pendingMaintenance = null
@@ -217,21 +188,6 @@ internal class TransactionWriteQueue(
             }
             op
         }
-
-    private fun markOpFinishedAndNotifyLocked() {
-        val waitersToComplete: List<CompletableDeferred<Unit>>? =
-            synchronized(lock) {
-                isExecuting = false
-                if (pending.isEmpty() && idleWaiters.isNotEmpty()) {
-                    val copy = idleWaiters.toList()
-                    idleWaiters.clear()
-                    copy
-                } else {
-                    null
-                }
-            }
-        waitersToComplete?.forEach { it.complete(Unit) }
-    }
 
     private suspend fun executeOpSafely(op: WriteOp) {
         try {

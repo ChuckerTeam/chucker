@@ -6,13 +6,9 @@ import com.chuckerteam.chucker.internal.data.repository.HttpTransactionRepositor
 import com.chuckerteam.chucker.util.NoLoggerRule
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
@@ -58,7 +54,7 @@ internal class TransactionWriteQueueTest {
             assertThat(repo.sseUpdateCalls.get()).isEqualTo(0)
 
             insertGate.complete(Unit)
-            queue.drain()
+            testScheduler.advanceUntilIdle()
 
             assertThat(repo.log).containsExactly("insert:1", "sse:1:events=50:closed=true")
             assertThat(repo.sseUpdateCalls.get()).isEqualTo(1)
@@ -69,10 +65,10 @@ internal class TransactionWriteQueueTest {
 
     @Test
     fun `isolates single database failure and preserves multi-connection ordering`() =
-        runBlocking {
-            val workerScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        runTest {
+            val workerScope = TestScope(StandardTestDispatcher(testScheduler))
             val repo = FakeWriteRepository(failNextUpdate = AtomicBoolean(true))
-            val queue = TransactionWriteQueue(workerScope, Dispatchers.Default, { repo })
+            val queue = TransactionWriteQueue(workerScope, StandardTestDispatcher(testScheduler), { repo })
 
             val broken = HttpTransaction().apply { url = "https://example.com/fail" }
             val healthy = HttpTransaction().apply { url = "https://example.com/ok" }
@@ -89,7 +85,7 @@ internal class TransactionWriteQueueTest {
                 listOf(event(0)),
             )
 
-            queue.drain()
+            testScheduler.advanceUntilIdle()
 
             assertThat(healthy.id).isGreaterThan(0L)
             assertThat(repo.storedTx[healthy.id]?.sseStreamClosed).isTrue()
@@ -129,8 +125,7 @@ internal class TransactionWriteQueueTest {
             testScheduler.runCurrent()
 
             // First op is now executing; queue has 2 pending slots left: [count-only txA, maintenance].
-            // Add event-bearing txB -> fills capacity (3) together with a new HTTP Insert.
-            val httpTx = HttpTransaction().apply { url = "https://example.com/http" }
+            // Add event-bearing txB to fill all 3 pending slots.
             queue.enqueueSseUpdate(txB, txB.copyForUpdate().apply { sseStreamClosed = false }, listOf(event(0)))
 
             // Queue is full (txA count-only, maintenance, txB event-bearing).
@@ -143,16 +138,21 @@ internal class TransactionWriteQueueTest {
             // evicting event-bearing txB and flagging txB.sseEventsTruncated = true.
             queue.enqueueSseUpdate(txA, txA.copyForUpdate().apply { sseStreamClosed = true }, emptyList())
 
-            // Non-evictable full queue (all remaining are closed SSE): overflow closed SSE drops cleanly;
-            // normal HTTP Insert waits until after drain? Let's verify non-blocking drop + HTTP insert after unblock.
+            // All 3 pending slots now hold closed SSE updates (non-evictable):
+            // new closed SSE and HTTP Insert are dropped without blocking while the queue is full.
             val overflowTx = HttpTransaction().apply { id = 14L }
             repo.storedTx[14L] = overflowTx
             queue.enqueueSseUpdate(overflowTx, overflowTx.copyForUpdate().apply { sseStreamClosed = true }, emptyList())
+            val droppedHttpTx = HttpTransaction().apply { url = "https://example.com/dropped" }
+            queue.enqueueInsert(droppedHttpTx)
 
             blockGate.complete(Unit)
-            queue.drain()
+            testScheduler.advanceUntilIdle()
+
+            // Once drained, subsequent HTTP inserts succeed normally.
+            val httpTx = HttpTransaction().apply { url = "https://example.com/http" }
             queue.enqueueInsert(httpTx)
-            queue.drain()
+            testScheduler.advanceUntilIdle()
 
             assertThat(maintenanceRuns).isEqualTo(0)
             assertThat(txB.sseEventsTruncated).isTrue()
@@ -160,6 +160,7 @@ internal class TransactionWriteQueueTest {
             assertThat(repo.storedTx[txC.id]?.sseStreamClosed).isTrue()
             assertThat(repo.storedTx[txD.id]?.sseStreamClosed).isTrue()
             assertThat(repo.storedTx[overflowTx.id]?.sseStreamClosed).isFalse()
+            assertThat(droppedHttpTx.id).isEqualTo(0L)
             assertThat(httpTx.id).isGreaterThan(0L)
             workerScope.cancel()
         }
