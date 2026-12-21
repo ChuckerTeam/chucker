@@ -14,9 +14,6 @@ internal interface SseEventDao {
     @Query("SELECT * FROM sse_events WHERE transactionId = :transactionId ORDER BY sequenceNumber ASC")
     fun getByTransactionId(transactionId: Long): LiveData<List<SseEvent>>
 
-    @Query("SELECT * FROM sse_events WHERE transactionId = :transactionId ORDER BY sequenceNumber ASC")
-    suspend fun getByTransactionIdSync(transactionId: Long): List<SseEvent>
-
     @Query("SELECT COUNT(*) FROM sse_events WHERE transactionId = :transactionId")
     suspend fun countByTransactionId(transactionId: Long): Int
 }

@@ -168,7 +168,7 @@ internal class SseEventDaoTest {
                 clearJob.await()
 
                 assertThat(repository.getAllTransactions()).isEmpty()
-                assertThat(db.sseEventDao().getByTransactionIdSync(tx.id)).isEmpty()
+                assertThat(db.sseEventDao().countByTransactionId(tx.id)).isEqualTo(0)
             }
         }
 
