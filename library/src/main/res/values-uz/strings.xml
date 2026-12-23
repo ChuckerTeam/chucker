@@ -88,8 +88,8 @@
     <string name="chucker_events">Hodisalar</string>
     <string name="chucker_sse_header_live">Jonli | %1$s</string>
     <string name="chucker_sse_header_closed">Yopilgan | %1$s</string>
-    <string name="chucker_sse_header_live_capped">Jonli | %1$s (cheklov %2$d)</string>
-    <string name="chucker_sse_header_closed_capped">Yopilgan | %1$s (cheklov %2$d)</string>
+    <string name="chucker_sse_header_live_capped">Jonli | %1$s (saqlangan: %2$d)</string>
+    <string name="chucker_sse_header_closed_capped">Yopilgan | %1$s (saqlangan: %2$d)</string>
     <string name="chucker_sse_events_empty_live">Hodisalar kutilmoqda…</string>
     <string name="chucker_sse_events_empty_closed">Hodisalar olinmadi</string>
     <string name="chucker_sse_search_no_matches">Mos hodisalar yo‘q</string>
