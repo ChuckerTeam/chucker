@@ -240,7 +240,6 @@ internal class SseParser(
     }
 
     companion object {
-        const val MAX_SSE_EVENTS = 500
         const val MAX_EVENT_DATA_LENGTH = 32_768
         const val MAX_LINE_LENGTH = MAX_EVENT_DATA_LENGTH + 32
         const val MAX_EVENT_TYPE_LENGTH = 1_024

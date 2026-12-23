@@ -1,8 +1,8 @@
 package com.chuckerteam.chucker.api
 
 import com.chuckerteam.chucker.internal.data.entity.SseEvent
+import com.chuckerteam.chucker.internal.support.DEFAULT_MAX_SSE_EVENTS
 import com.chuckerteam.chucker.internal.support.ResponseProcessor
-import com.chuckerteam.chucker.internal.support.SseParser
 import com.chuckerteam.chucker.util.ChuckerInterceptorDelegate
 import com.chuckerteam.chucker.util.ClientFactory
 import com.chuckerteam.chucker.util.NoLoggerRule
@@ -91,6 +91,46 @@ internal class ChuckerInterceptorSseTest {
     }
 
     @Test
+    fun `custom window keeps the latest events for plain and compressed streams`() {
+        val delegate = ChuckerInterceptorDelegate(cacheDirectoryProvider = { tempDir }, maxSseEvents = 2)
+        val body = (1..5).joinToString("") { "data: $it\n\n" }
+        enqueueSse(body)
+        server.enqueue(
+            MockResponse()
+                .addHeader("Content-Type", "text/event-stream")
+                .addHeader("Content-Encoding", "br")
+                .setBody(Buffer().write(encodeUncompressedBrotli(body.toByteArray()))),
+        )
+        repeat(2) {
+            executeCall(ClientFactory.NETWORK, delegate).readByteStringBody()
+            val tx = delegate.expectTransaction()
+            val closed = delegate.latestTransaction(tx.id)
+            assertThat(closed.sseEventCount).isEqualTo(5)
+            assertThat(closed.sseEventsTruncated).isTrue()
+            assertThat(delegate.sseEventsFor(tx.id).map { it.data }).containsExactly("4", "5").inOrder()
+        }
+    }
+
+    @Test
+    fun `configured window can exceed the default`() {
+        val delegate = ChuckerInterceptorDelegate(cacheDirectoryProvider = { tempDir }, maxSseEvents = 600)
+        enqueueSse(buildString { repeat(550) { append("data: $it\n\n") } })
+        executeCall(delegate = delegate).readByteStringBody()
+        val tx = delegate.expectTransaction()
+        assertThat(delegate.sseEventsFor(tx.id)).hasSize(550)
+        assertThat(delegate.latestTransaction(tx.id).sseEventsTruncated).isFalse()
+    }
+
+    @Test
+    fun `rejects non-positive event limits`() {
+        for (limit in listOf(0, -1)) {
+            assertThrows<IllegalArgumentException> {
+                ChuckerInterceptorDelegate(cacheDirectoryProvider = { tempDir }, maxSseEvents = limit)
+            }
+        }
+    }
+
+    @Test
     fun `sse events are capped at 500 while counting total events`() {
         val body = buildString { repeat(550) { append("id: $it\ndata: msg-$it\n\n") } }
         enqueueSse(body)
@@ -104,9 +144,9 @@ internal class ChuckerInterceptorSseTest {
         assertThat(finalTx.sseStreamClosed).isTrue()
         assertThat(finalTx.sseEventCount).isEqualTo(550)
         assertThat(finalTx.sseEventsTruncated).isTrue()
-        assertThat(events).hasSize(SseParser.MAX_SSE_EVENTS)
-        assertThat(events.first().sequenceNumber).isEqualTo(0)
-        assertThat(events.last().sequenceNumber).isEqualTo(SseParser.MAX_SSE_EVENTS - 1)
+        assertThat(events).hasSize(DEFAULT_MAX_SSE_EVENTS)
+        assertThat(events.first().sequenceNumber).isEqualTo(50)
+        assertThat(events.last().sequenceNumber).isEqualTo(549)
     }
 
     @Test
@@ -194,7 +234,7 @@ internal class ChuckerInterceptorSseTest {
         val cappedTx = chuckerInterceptor.expectTransaction()
         assertThat(cappedTx.sseEventCount).isEqualTo(520)
         assertThat(cappedTx.sseEventsTruncated).isTrue()
-        assertThat(chuckerInterceptor.sseEventsFor(cappedTx.id)).hasSize(SseParser.MAX_SSE_EVENTS)
+        assertThat(chuckerInterceptor.sseEventsFor(cappedTx.id)).hasSize(DEFAULT_MAX_SSE_EVENTS)
 
         val largeWire =
             encodeUncompressedBrotli(buildString { repeat(20) { append("data: br-$it\n\n") } }.toByteArray())
@@ -237,7 +277,7 @@ internal class ChuckerInterceptorSseTest {
                     payload
                 }
             val stats = ResponseProcessor.CompressedSseStats()
-            val captured = mutableListOf<SseEvent>()
+            val captured = ArrayDeque<SseEvent>()
             try {
                 ResponseProcessor.parseCompressedSseStream(
                     source = source,
@@ -267,7 +307,9 @@ internal class ChuckerInterceptorSseTest {
         val (cappedFailStats, cappedFailEvents) = parseWithOptionalFailure(600, failAtEof = true)
         assertThat(cappedFailStats)
             .isEqualTo(ResponseProcessor.CompressedSseStats(600, isTruncated = true, decodeFailed = true))
-        assertThat(cappedFailEvents).hasSize(SseParser.MAX_SSE_EVENTS)
+        assertThat(cappedFailEvents).hasSize(DEFAULT_MAX_SSE_EVENTS)
+        assertThat(cappedFailEvents.first().sequenceNumber).isEqualTo(100)
+        assertThat(cappedFailEvents.last().sequenceNumber).isEqualTo(599)
     }
 
     @Test

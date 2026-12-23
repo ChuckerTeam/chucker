@@ -23,6 +23,7 @@ internal class ResponseProcessor(
     private val headersToRedact: Set<String>,
     private val alwaysReadResponseBody: Boolean,
     private val bodyDecoders: List<BodyDecoder>,
+    private val maxSseEvents: Int,
 ) {
     fun process(
         response: Response,
@@ -131,10 +132,12 @@ internal class ResponseProcessor(
                 collector.onSseEvents(
                     liveTransaction = transaction,
                     snapshot = transaction.copyForUpdate(),
+                    maxSseEvents = maxSseEvents,
                     events = emptyList(),
                     showNotification = true,
                 )
                 SseReportingSink(
+                    maxSseEvents = maxSseEvents,
                     maxContentLength = maxContentLength,
                     callback = SseReportingSinkCallback(response, transaction),
                     streamStartMillis = streamStartMillis,
@@ -256,12 +259,13 @@ internal class ResponseProcessor(
             nowMillis: Long,
         ) {
             transaction.sseEventCount = totalEventCount
-            transaction.sseEventsTruncated = isTruncated
+            transaction.sseEventsTruncated = transaction.sseEventsTruncated || isTruncated
             transaction.responsePayloadSize = totalByteCount
             transaction.tookMs = computeTookMs(transaction, nowMillis)
             collector.onSseEvents(
                 liveTransaction = transaction,
                 snapshot = transaction.copyForUpdate(),
+                maxSseEvents = maxSseEvents,
                 events = events,
                 showNotification = false,
             )
@@ -282,12 +286,13 @@ internal class ResponseProcessor(
             } finally {
                 transaction.sseStreamClosed = true
                 transaction.sseEventCount = totalEventCount
-                transaction.sseEventsTruncated = isTruncated
+                transaction.sseEventsTruncated = transaction.sseEventsTruncated || isTruncated
                 transaction.responsePayloadSize = totalByteCount
                 transaction.tookMs = computeTookMs(transaction, nowMillis)
                 collector.onSseEvents(
                     liveTransaction = transaction,
                     snapshot = transaction.copyForUpdate(),
+                    maxSseEvents = maxSseEvents,
                     events = events,
                     showNotification = true,
                 )
@@ -339,7 +344,7 @@ internal class ResponseProcessor(
         ) {
             val now = System.currentTimeMillis()
             val rawBuffer = Buffer()
-            val capturedEvents = mutableListOf<SseEvent>()
+            val capturedEvents = ArrayDeque<SseEvent>()
             val parseStats = parseCompressedSseFile(file, rawBuffer, capturedEvents, now)
 
             if (rawBuffer.size > 0L) {
@@ -357,6 +362,7 @@ internal class ResponseProcessor(
             collector.onSseEvents(
                 liveTransaction = transaction,
                 snapshot = transaction.copyForUpdate(),
+                maxSseEvents = maxSseEvents,
                 events = capturedEvents,
                 showNotification = true,
             )
@@ -365,7 +371,7 @@ internal class ResponseProcessor(
         private fun parseCompressedSseFile(
             file: File?,
             rawBuffer: Buffer,
-            capturedEvents: MutableList<SseEvent>,
+            capturedEvents: ArrayDeque<SseEvent>,
             nowMillis: Long,
         ): CompressedSseStats {
             val stats = CompressedSseStats()
@@ -380,6 +386,7 @@ internal class ResponseProcessor(
                         nowMillis = nowMillis,
                         rawBuffer = rawBuffer,
                         capturedEvents = capturedEvents,
+                        maxSseEvents = maxSseEvents,
                         stats = stats,
                     )
                 }
@@ -426,8 +433,9 @@ internal class ResponseProcessor(
             streamStartMillis: Long,
             nowMillis: Long,
             rawBuffer: Buffer,
-            capturedEvents: MutableList<SseEvent>,
+            capturedEvents: ArrayDeque<SseEvent>,
             stats: CompressedSseStats,
+            maxSseEvents: Int = DEFAULT_MAX_SSE_EVENTS,
         ) {
             val parser = SseParser(streamStartMillis)
             val chunk = ByteArray(COMPRESSED_SSE_CHUNK_SIZE)
@@ -440,9 +448,7 @@ internal class ResponseProcessor(
                 }
                 for (event in parser.feed(chunk, read, nowMillis)) {
                     stats.totalEventCount++
-                    if (capturedEvents.size < SseParser.MAX_SSE_EVENTS) {
-                        capturedEvents.add(event)
-                    } else {
+                    if (capturedEvents.addLatest(event, maxSseEvents)) {
                         stats.isTruncated = true
                     }
                 }

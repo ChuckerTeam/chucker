@@ -9,14 +9,14 @@ import okio.Timeout
 /**
  * Non-blocking [Sink] for teeing plain `text/event-stream` responses.
  *
- * Always consumes incoming bytes from `source`, incrementally parses SSE events up to
- * [maxSseEvents], caps raw body buffering at [maxContentLength], throttles live updates,
+ * Always consumes incoming bytes from `source`, incrementally parses SSE events,
+ * keeps the latest [maxSseEvents] per batch, throttles live updates,
  * and schedules a trailing flush so low-frequency events appear promptly while idle.
  */
 internal class SseReportingSink(
     private val maxContentLength: Long,
     private val callback: Callback,
-    private val maxSseEvents: Int = SseParser.MAX_SSE_EVENTS,
+    private val maxSseEvents: Int = DEFAULT_MAX_SSE_EVENTS,
     streamStartMillis: Long = System.currentTimeMillis(),
     private val clock: () -> Long = { System.currentTimeMillis() },
     private val monotonicClockMs: () -> Long = { System.nanoTime() / NANOS_PER_MILLI },
@@ -25,13 +25,10 @@ internal class SseReportingSink(
     private val lock = Any()
     private val parser = SseParser(streamStartMillis)
     private val rawBuffer = Buffer()
-    private val pendingEvents = mutableListOf<SseEvent>()
+    private val pendingEvents = ArrayDeque<SseEvent>()
 
     private var totalByteCount = 0L
     private var totalEventCount = 0
-    private var lastReportedEventCount = 0
-    private var persistedEventCount = 0
-    private var isTruncated = false
     private var lastFlushMonotonicMs = monotonicClockMs() - FLUSH_INTERVAL_MS
     private var cancelScheduledFlush: (() -> Unit)? = null
     private var isClosed = false
@@ -52,18 +49,13 @@ internal class SseReportingSink(
             appendToRawBufferLocked(bytes)
             for (event in parser.feed(bytes, bytes.size, wallNow)) {
                 totalEventCount++
-                if (persistedEventCount < maxSseEvents) {
-                    pendingEvents.add(event)
-                    persistedEventCount++
-                } else {
-                    isTruncated = true
-                }
+                pendingEvents.addLatest(event, maxSseEvents)
             }
 
             if (shouldFlushLocked(monoNow)) {
                 cancelScheduledFlushLocked()
                 flushBatchLocked(wallNow, monoNow)
-            } else if (hasPendingDataLocked() && cancelScheduledFlush == null && scheduleFlush != null) {
+            } else if (pendingEvents.isNotEmpty() && cancelScheduledFlush == null && scheduleFlush != null) {
                 val delayMs = (FLUSH_INTERVAL_MS - (monoNow - lastFlushMonotonicMs)).coerceAtLeast(1L)
                 cancelScheduledFlush = scheduleFlush.invoke(delayMs) { flush() }
             }
@@ -74,7 +66,7 @@ internal class SseReportingSink(
         synchronized(lock) {
             if (isClosed) return
             cancelScheduledFlush = null
-            if (hasPendingDataLocked()) {
+            if (pendingEvents.isNotEmpty()) {
                 flushBatchLocked(clock(), monotonicClockMs())
             }
         }
@@ -88,13 +80,13 @@ internal class SseReportingSink(
             val now = clock()
             val remaining = drainPendingEventsLocked()
             val rawPayload = rawBuffer.readByteString()
-            lastReportedEventCount = totalEventCount
+
             callback.onStreamClosed(
                 rawPayload = rawPayload,
                 events = remaining,
                 totalEventCount = totalEventCount,
                 totalByteCount = totalByteCount,
-                isTruncated = isTruncated,
+                isTruncated = totalEventCount > maxSseEvents,
                 nowMillis = now,
             )
         }
@@ -110,11 +102,9 @@ internal class SseReportingSink(
         }
     }
 
-    private fun hasPendingDataLocked(): Boolean = pendingEvents.isNotEmpty() || totalEventCount > lastReportedEventCount
-
     private fun shouldFlushLocked(monoNowMillis: Long): Boolean {
         if (pendingEvents.size >= BATCH_SIZE_THRESHOLD) return true
-        return hasPendingDataLocked() && monoNowMillis - lastFlushMonotonicMs >= FLUSH_INTERVAL_MS
+        return pendingEvents.isNotEmpty() && monoNowMillis - lastFlushMonotonicMs >= FLUSH_INTERVAL_MS
     }
 
     private fun flushBatchLocked(
@@ -122,12 +112,12 @@ internal class SseReportingSink(
         monoNowMillis: Long,
     ) {
         lastFlushMonotonicMs = monoNowMillis
-        lastReportedEventCount = totalEventCount
+
         callback.onEventsBatch(
             events = drainPendingEventsLocked(),
             totalEventCount = totalEventCount,
             totalByteCount = totalByteCount,
-            isTruncated = isTruncated,
+            isTruncated = totalEventCount > maxSseEvents,
             nowMillis = wallNowMillis,
         )
     }
