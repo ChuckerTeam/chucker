@@ -88,8 +88,8 @@
     <string name="chucker_events">इवेंट्स</string>
     <string name="chucker_sse_header_live">लाइव | %1$s</string>
     <string name="chucker_sse_header_closed">बंद | %1$s</string>
-    <string name="chucker_sse_header_live_capped">लाइव | %1$s (%2$d पर सीमित)</string>
-    <string name="chucker_sse_header_closed_capped">बंद | %1$s (%2$d पर सीमित)</string>
+    <string name="chucker_sse_header_live_capped">लाइव | %1$s (सहेजे गए: %2$d)</string>
+    <string name="chucker_sse_header_closed_capped">बंद | %1$s (सहेजे गए: %2$d)</string>
     <string name="chucker_sse_events_empty_live">इवेंट्स की प्रतीक्षा हो रही है…</string>
     <string name="chucker_sse_events_empty_closed">कोई इवेंट प्राप्त नहीं हुआ</string>
     <string name="chucker_sse_search_no_matches">कोई मेल खाने वाला इवेंट नहीं</string>

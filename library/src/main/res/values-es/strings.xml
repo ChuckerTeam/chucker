@@ -89,8 +89,8 @@
     <string name="chucker_events">Eventos</string>
     <string name="chucker_sse_header_live">En vivo | %1$s</string>
     <string name="chucker_sse_header_closed">Cerrado | %1$s</string>
-    <string name="chucker_sse_header_live_capped">En vivo | %1$s (límite de %2$d)</string>
-    <string name="chucker_sse_header_closed_capped">Cerrado | %1$s (límite de %2$d)</string>
+    <string name="chucker_sse_header_live_capped">En vivo | %1$s (guardados: %2$d)</string>
+    <string name="chucker_sse_header_closed_capped">Cerrado | %1$s (guardados: %2$d)</string>
     <string name="chucker_sse_events_empty_live">Esperando eventos…</string>
     <string name="chucker_sse_events_empty_closed">No se recibieron eventos</string>
     <string name="chucker_sse_search_no_matches">Sin eventos coincidentes</string>

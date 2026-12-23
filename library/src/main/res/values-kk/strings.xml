@@ -88,8 +88,8 @@
     <string name="chucker_events">Оқиғалар</string>
     <string name="chucker_sse_header_live">Тікелей | %1$s</string>
     <string name="chucker_sse_header_closed">Жабық | %1$s</string>
-    <string name="chucker_sse_header_live_capped">Тікелей | %1$s (шегі %2$d)</string>
-    <string name="chucker_sse_header_closed_capped">Жабық | %1$s (шегі %2$d)</string>
+    <string name="chucker_sse_header_live_capped">Тікелей | %1$s (сақталғаны: %2$d)</string>
+    <string name="chucker_sse_header_closed_capped">Жабық | %1$s (сақталғаны: %2$d)</string>
     <string name="chucker_sse_events_empty_live">Оқиғалар күтілуде…</string>
     <string name="chucker_sse_events_empty_closed">Оқиғалар алынбады</string>
     <string name="chucker_sse_search_no_matches">Сәйкес оқиғалар жоқ</string>

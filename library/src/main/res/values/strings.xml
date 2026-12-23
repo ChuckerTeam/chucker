@@ -90,8 +90,8 @@
     <string name="chucker_events">Events</string>
     <string name="chucker_sse_header_live">Live | %1$s</string>
     <string name="chucker_sse_header_closed">Closed | %1$s</string>
-    <string name="chucker_sse_header_live_capped">Live | %1$s (capped at %2$d)</string>
-    <string name="chucker_sse_header_closed_capped">Closed | %1$s (capped at %2$d)</string>
+    <string name="chucker_sse_header_live_capped">Live | %1$s (latest %2$d)</string>
+    <string name="chucker_sse_header_closed_capped">Closed | %1$s (latest %2$d)</string>
     <string name="chucker_sse_event_offset" translatable="false">+%1$d ms</string>
     <string name="chucker_sse_event_type" translatable="false">event: %1$s</string>
     <string name="chucker_sse_event_id" translatable="false">id: %1$s</string>

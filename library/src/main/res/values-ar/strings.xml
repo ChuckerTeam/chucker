@@ -92,8 +92,8 @@
     <string name="chucker_events">الأحداث</string>
     <string name="chucker_sse_header_live">مباشر | %1$s</string>
     <string name="chucker_sse_header_closed">مغلق | %1$s</string>
-    <string name="chucker_sse_header_live_capped">مباشر | %1$s (بحد أقصى %2$d)</string>
-    <string name="chucker_sse_header_closed_capped">مغلق | %1$s (بحد أقصى %2$d)</string>
+    <string name="chucker_sse_header_live_capped">مباشر | %1$s (المحفوظ: %2$d)</string>
+    <string name="chucker_sse_header_closed_capped">مغلق | %1$s (المحفوظ: %2$d)</string>
     <string name="chucker_sse_events_empty_live">في انتظار الأحداث…</string>
     <string name="chucker_sse_events_empty_closed">لم يتم استلام أي أحداث</string>
     <string name="chucker_sse_search_no_matches">لا توجد أحداث مطابقة</string>

@@ -87,8 +87,8 @@
     <string name="chucker_events">이벤트</string>
     <string name="chucker_sse_header_live">실시간 | %1$s</string>
     <string name="chucker_sse_header_closed">종료됨 | %1$s</string>
-    <string name="chucker_sse_header_live_capped">실시간 | %1$s (최대 %2$d개)</string>
-    <string name="chucker_sse_header_closed_capped">종료됨 | %1$s (최대 %2$d개)</string>
+    <string name="chucker_sse_header_live_capped">실시간 | %1$s (%2$d개 저장됨)</string>
+    <string name="chucker_sse_header_closed_capped">종료됨 | %1$s (%2$d개 저장됨)</string>
     <string name="chucker_sse_events_empty_live">이벤트 대기 중…</string>
     <string name="chucker_sse_events_empty_closed">수신된 이벤트가 없습니다</string>
     <string name="chucker_sse_search_no_matches">일치하는 이벤트가 없습니다</string>

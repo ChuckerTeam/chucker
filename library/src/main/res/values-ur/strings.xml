@@ -88,8 +88,8 @@
     <string name="chucker_events">ایونٹس</string>
     <string name="chucker_sse_header_live">لائیو | %1$s</string>
     <string name="chucker_sse_header_closed">بند | %1$s</string>
-    <string name="chucker_sse_header_live_capped">لائیو | %1$s (زیادہ سے زیادہ %2$d)</string>
-    <string name="chucker_sse_header_closed_capped">بند | %1$s (زیادہ سے زیادہ %2$d)</string>
+    <string name="chucker_sse_header_live_capped">لائیو | %1$s (محفوظ شدہ: %2$d)</string>
+    <string name="chucker_sse_header_closed_capped">بند | %1$s (محفوظ شدہ: %2$d)</string>
     <string name="chucker_sse_events_empty_live">ایونٹس کا انتظار ہے…</string>
     <string name="chucker_sse_events_empty_closed">کوئی ایونٹ موصول نہیں ہوا</string>
     <string name="chucker_sse_search_no_matches">کوئی مماثل ایونٹ نہیں</string>
