@@ -10,6 +10,7 @@ import com.chuckerteam.chucker.internal.data.repository.RepositoryProvider
 import com.chuckerteam.chucker.internal.support.HarUtils
 import com.chuckerteam.chucker.internal.support.JsonConverter
 import com.chuckerteam.chucker.internal.support.NotificationHelper
+import com.chuckerteam.chucker.internal.support.SseParser
 import com.chuckerteam.chucker.internal.support.TransactionDetailsHarSharable
 import com.chuckerteam.chucker.internal.support.TransactionListDetailsSharable
 import com.chuckerteam.chucker.internal.support.TransactionWriteQueue
@@ -95,11 +96,13 @@ public class ChuckerCollector
             snapshot: HttpTransaction,
             events: List<SseEvent>,
             showNotification: Boolean = false,
+            maxSseEvents: Int = SseParser.MAX_SSE_EVENTS,
         ) {
             writeQueue.enqueueSseUpdate(
                 liveTransaction = liveTransaction,
                 snapshot = snapshot,
                 events = events,
+                maxSseEvents = maxSseEvents,
                 showNotification = showNotification,
             ) { persistedSnapshot, updatedRows, shouldNotify ->
                 if (shouldNotify && this@ChuckerCollector.showNotification && updatedRows > 0) {

@@ -5,6 +5,7 @@ import com.chuckerteam.chucker.internal.data.entity.SseEvent
 import com.chuckerteam.chucker.internal.data.repository.HttpTransactionRepository
 import com.chuckerteam.chucker.util.NoLoggerRule
 import com.google.common.truth.Truth.assertThat
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.cancel
@@ -16,7 +17,6 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
-import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicLong
 
@@ -67,7 +67,7 @@ internal class TransactionWriteQueueTest {
     fun `isolates single database failure and preserves multi-connection ordering`() =
         runTest {
             val workerScope = TestScope(StandardTestDispatcher(testScheduler))
-            val repo = FakeWriteRepository(failNextUpdate = AtomicBoolean(true))
+            val repo = FakeWriteRepository(updateFailure = IllegalStateException("DB error"))
             val queue = TransactionWriteQueue(workerScope, StandardTestDispatcher(testScheduler), { repo })
 
             val broken = HttpTransaction().apply { url = "https://example.com/fail" }
@@ -87,6 +87,7 @@ internal class TransactionWriteQueueTest {
 
             testScheduler.advanceUntilIdle()
 
+            assertThat(repo.log).containsExactly("update:0", "insert:1", "sse:1:events=1:closed=true").inOrder()
             assertThat(healthy.id).isGreaterThan(0L)
             assertThat(repo.storedTx[healthy.id]?.sseStreamClosed).isTrue()
             assertThat(repo.storedEvents[healthy.id]).hasSize(1)
@@ -94,75 +95,81 @@ internal class TransactionWriteQueueTest {
         }
 
     @Test
-    fun `overload evicts lower-priority ops, keeps tracking maps consistent, and degrades safely when full`() =
+    fun `slow database preserves every insert response and close across a burst`() =
+        runTest {
+            val gate = CompletableDeferred<Unit>()
+            val repo = FakeWriteRepository(insertGate = gate)
+            val queue = TransactionWriteQueue(this, StandardTestDispatcher(testScheduler), { repo })
+            val stream = HttpTransaction()
+            queue.enqueueInsert(stream)
+            testScheduler.runCurrent()
+            var maintenanceRuns = 0
+            var updates = 0
+            repeat(200) {
+                val tx = HttpTransaction()
+                queue.enqueueInsert(tx)
+                queue.enqueueUpdate(tx) { updates += it }
+                queue.enqueueMaintenance { maintenanceRuns++ }
+            }
+            queue.enqueueSseUpdate(stream, stream.copyForUpdate().apply { sseStreamClosed = true }, listOf(event(0)))
+            gate.complete(Unit)
+            testScheduler.advanceUntilIdle()
+
+            assertThat(repo.storedTx).hasSize(201)
+            assertThat(updates).isEqualTo(200)
+            assertThat(maintenanceRuns).isEqualTo(1)
+            assertThat(repo.storedTx[stream.id]?.sseStreamClosed).isTrue()
+            assertThat(repo.storedEvents[stream.id]).hasSize(1)
+        }
+
+    @Test
+    fun `coalescing keeps newest events and propagates truncation to the final snapshot`() =
+        runTest {
+            for (firstBatchSize in listOf(2, 4)) {
+                val repo = FakeWriteRepository()
+                val queue = TransactionWriteQueue(this, StandardTestDispatcher(testScheduler), { repo })
+                val stream = HttpTransaction()
+                queue.enqueueInsert(stream)
+                queue.enqueueSseUpdate(stream, stream.copyForUpdate(), List(firstBatchSize, ::event), maxSseEvents = 3)
+                assertThat(stream.sseEventsTruncated).isEqualTo(firstBatchSize > 3)
+                queue.enqueueSseUpdate(stream, stream.copyForUpdate(), listOf(event(4), event(5)), maxSseEvents = 3)
+                queue.enqueueSseUpdate(stream, stream.copyForUpdate(), emptyList(), maxSseEvents = 3)
+                testScheduler.advanceUntilIdle()
+                assertThat(stream.sseEventsTruncated).isTrue()
+                assertThat(repo.storedTx[stream.id]?.sseEventsTruncated).isTrue()
+                assertThat(repo.storedEvents[stream.id]?.map { it.sequenceNumber })
+                    .containsExactly(firstBatchSize - 1, 4, 5)
+                    .inOrder()
+            }
+        }
+
+    @Test
+    fun `local cancellation and repository errors do not strand pending or future writes`() =
+        runTest {
+            for (failure in listOf(CancellationException(), AssertionError())) {
+                val repo = FakeWriteRepository(updateFailure = failure)
+                val queue = TransactionWriteQueue(this, StandardTestDispatcher(testScheduler), { repo })
+                queue.enqueueUpdate(HttpTransaction())
+                queue.enqueueInsert(HttpTransaction())
+                testScheduler.advanceUntilIdle()
+                queue.enqueueInsert(HttpTransaction())
+                testScheduler.advanceUntilIdle()
+                assertThat(repo.log).containsExactly("update:0", "insert:1", "insert:2").inOrder()
+            }
+        }
+
+    @Test
+    fun `cancelling the scope stops an active worker`() =
         runTest {
             val workerScope = TestScope(StandardTestDispatcher(testScheduler))
-            val blockGate = CompletableDeferred<Unit>()
-            val repo = FakeWriteRepository(insertGate = blockGate)
-            val queue =
-                TransactionWriteQueue(
-                    scope = workerScope,
-                    ioDispatcher = StandardTestDispatcher(testScheduler),
-                    repositoryProvider = { repo },
-                    maxPendingOps = 3,
-                )
-
-            val txA = HttpTransaction().apply { id = 10L }
-            val txB = HttpTransaction().apply { id = 11L }
-            val txC = HttpTransaction().apply { id = 12L }
-            val txD = HttpTransaction().apply { id = 13L }
-            repo.storedTx[10L] = txA
-            repo.storedTx[11L] = txB
-            repo.storedTx[12L] = txC
-            repo.storedTx[13L] = txD
-
-            // Fill capacity (3): blocking insert, count-only SSE, maintenance
-            val txBlocking = HttpTransaction()
-            var maintenanceRuns = 0
-            queue.enqueueInsert(txBlocking)
-            queue.enqueueSseUpdate(txA, txA.copyForUpdate().apply { sseStreamClosed = false }, emptyList())
-            queue.enqueueMaintenance { maintenanceRuns++ }
+            val repo = FakeWriteRepository(insertGate = CompletableDeferred())
+            val queue = TransactionWriteQueue(workerScope, StandardTestDispatcher(testScheduler), { repo })
+            queue.enqueueInsert(HttpTransaction())
+            queue.enqueueUpdate(HttpTransaction())
             testScheduler.runCurrent()
-
-            // First op is now executing; queue has 2 pending slots left: [count-only txA, maintenance].
-            // Add event-bearing txB to fill all 3 pending slots.
-            queue.enqueueSseUpdate(txB, txB.copyForUpdate().apply { sseStreamClosed = false }, listOf(event(0)))
-
-            // Queue is full (txA count-only, maintenance, txB event-bearing).
-            // Incoming final closed txC evicts maintenance first.
-            queue.enqueueSseUpdate(txC, txC.copyForUpdate().apply { sseStreamClosed = true }, emptyList())
-            // Next final closed txD prefers evicting count-only txA (not event-bearing txB) and cleans index.
-            queue.enqueueSseUpdate(txD, txD.copyForUpdate().apply { sseStreamClosed = true }, emptyList())
-
-            // Re-enqueueing txA works cleanly because its pendingSseByTx index was cleaned upon eviction,
-            // evicting event-bearing txB and flagging txB.sseEventsTruncated = true.
-            queue.enqueueSseUpdate(txA, txA.copyForUpdate().apply { sseStreamClosed = true }, emptyList())
-
-            // All 3 pending slots now hold closed SSE updates (non-evictable):
-            // new closed SSE and HTTP Insert are dropped without blocking while the queue is full.
-            val overflowTx = HttpTransaction().apply { id = 14L }
-            repo.storedTx[14L] = overflowTx
-            queue.enqueueSseUpdate(overflowTx, overflowTx.copyForUpdate().apply { sseStreamClosed = true }, emptyList())
-            val droppedHttpTx = HttpTransaction().apply { url = "https://example.com/dropped" }
-            queue.enqueueInsert(droppedHttpTx)
-
-            blockGate.complete(Unit)
-            testScheduler.advanceUntilIdle()
-
-            // Once drained, subsequent HTTP inserts succeed normally.
-            val httpTx = HttpTransaction().apply { url = "https://example.com/http" }
-            queue.enqueueInsert(httpTx)
-            testScheduler.advanceUntilIdle()
-
-            assertThat(maintenanceRuns).isEqualTo(0)
-            assertThat(txB.sseEventsTruncated).isTrue()
-            assertThat(repo.storedTx[txA.id]?.sseStreamClosed).isTrue()
-            assertThat(repo.storedTx[txC.id]?.sseStreamClosed).isTrue()
-            assertThat(repo.storedTx[txD.id]?.sseStreamClosed).isTrue()
-            assertThat(repo.storedTx[overflowTx.id]?.sseStreamClosed).isFalse()
-            assertThat(droppedHttpTx.id).isEqualTo(0L)
-            assertThat(httpTx.id).isGreaterThan(0L)
             workerScope.cancel()
+            testScheduler.advanceUntilIdle()
+            assertThat(repo.log).isEmpty()
         }
 
     private fun event(seq: Int) =
@@ -178,7 +185,7 @@ internal class TransactionWriteQueueTest {
 
     private class FakeWriteRepository(
         private val insertGate: CompletableDeferred<Unit>? = null,
-        private val failNextUpdate: AtomicBoolean = AtomicBoolean(false),
+        private val updateFailure: Throwable? = null,
     ) : HttpTransactionRepository {
         private val nextId = AtomicLong(0L)
         val storedTx = ConcurrentHashMap<Long, HttpTransaction>()
@@ -195,7 +202,8 @@ internal class TransactionWriteQueueTest {
         }
 
         override suspend fun updateTransaction(transaction: HttpTransaction): Int {
-            if (failNextUpdate.compareAndSet(true, false)) error("Simulated DB error")
+            log.add("update:${transaction.id}")
+            updateFailure?.let { throw it }
             delay(1)
             return if (storedTx.containsKey(transaction.id)) 1.also { storedTx[transaction.id] = transaction } else 0
         }
