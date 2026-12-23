@@ -102,6 +102,8 @@ val chuckerInterceptor = ChuckerInterceptor.Builder(context)
         .collector(chuckerCollector)
         // The max body content length in bytes, after this responses will be truncated.
         .maxContentLength(250_000L)
+        // Keep the latest 500 events per Server-Sent Events stream.
+        .maxSseEvents(500)
         // List of headers to replace with ** in the Chucker UI
         .redactHeaders("Auth-Token", "Bearer")
         // Read the whole response body even when the client does not consume the response completely.
@@ -120,6 +122,17 @@ val client = OkHttpClient.Builder()
         .addNetworkInterceptor(chuckerInterceptor)
         .build()
 ```
+
+### Server-Sent Events
+
+For `text/event-stream` responses, Chucker counts parsed events and keeps the latest 500 per connection by default.
+Set `maxSseEvents(count)` to a positive integer to change the window. Larger windows use more memory and disk space.
+For example, with a limit of 100, after 350 events you can inspect events 251 through 350.
+
+Plain streams update as the app reads them. Chucker never drains an open SSE stream to finish capturing it.
+The raw response preview still follows `maxContentLength`. If Chucker receives a compressed stream, it parses
+the captured bytes on close. When the compressed body exceeds that byte limit, the count and window cover only
+the events Chucker could decode from the captured portion.
 
 ### Redact-Header 👮‍♂️
 
