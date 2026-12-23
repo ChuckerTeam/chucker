@@ -203,6 +203,7 @@ internal class TransactionWriteQueueTest {
         override suspend fun updateTransactionAndInsertSseEvents(
             transaction: HttpTransaction,
             events: List<SseEvent>,
+            maxSseEvents: Int,
         ): Int {
             sseUpdateCalls.incrementAndGet()
             val rows = if (storedTx.containsKey(transaction.id)) 1 else 0

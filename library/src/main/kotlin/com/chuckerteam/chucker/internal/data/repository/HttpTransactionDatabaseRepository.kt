@@ -69,9 +69,14 @@ internal class HttpTransactionDatabaseRepository(
     override suspend fun updateTransactionAndInsertSseEvents(
         transaction: HttpTransaction,
         events: List<SseEvent>,
+        maxSseEvents: Int,
     ): Int =
         database.withTransaction {
             val updatedRows = transactionDao.update(transaction)
+            if (updatedRows > 0 && transaction.sseEventCount > maxSseEvents) {
+                // Sequence numbers start at zero and continue across batches.
+                sseEventDao.deleteBefore(transaction.id, transaction.sseEventCount - maxSseEvents)
+            }
             if (updatedRows > 0 && events.isNotEmpty()) {
                 val attachedEvents = events.map { it.copy(transactionId = transaction.id) }
                 sseEventDao.insertAll(attachedEvents)
