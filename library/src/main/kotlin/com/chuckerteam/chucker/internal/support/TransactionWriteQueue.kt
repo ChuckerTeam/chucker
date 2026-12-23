@@ -57,7 +57,7 @@ internal class TransactionWriteQueue(
         snapshot: HttpTransaction,
         events: List<SseEvent>,
         showNotification: Boolean = false,
-        maxSseEvents: Int = SseParser.MAX_SSE_EVENTS,
+        maxSseEvents: Int = DEFAULT_MAX_SSE_EVENTS,
         onUpdated: (HttpTransaction, Int, Boolean) -> Unit = { _, _, _ -> },
     ) {
         enqueue {

@@ -37,7 +37,7 @@ internal class SseReportingSinkTest {
         val persisted = cb.batches.flatten()
         assertThat(persisted).hasSize(5)
         assertThat(persisted.map { it.data })
-            .containsExactly("event-1", "event-2", "event-3", "event-4", "event-5")
+            .containsExactly("event-4", "event-5", "event-6", "event-7", "event-8")
             .inOrder()
         assertThat(cb.closedTotalEvents).isEqualTo(8)
         assertThat(cb.closedTotalBytes).isEqualTo(totalSize)
@@ -77,6 +77,7 @@ internal class SseReportingSinkTest {
         sink.write(chunk2, chunk2.size)
 
         assertThat(cb.reportedCounts).containsExactly(3, 4).inOrder()
+        assertThat(cb.batches.flatten().map { it.data }).containsExactly("2", "3", "4").inOrder()
     }
 
     @Test

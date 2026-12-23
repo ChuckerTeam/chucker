@@ -7,10 +7,10 @@ import com.chuckerteam.chucker.internal.data.entity.HttpTransaction
 import com.chuckerteam.chucker.internal.data.entity.SseEvent
 import com.chuckerteam.chucker.internal.data.har.log.Creator
 import com.chuckerteam.chucker.internal.data.repository.RepositoryProvider
+import com.chuckerteam.chucker.internal.support.DEFAULT_MAX_SSE_EVENTS
 import com.chuckerteam.chucker.internal.support.HarUtils
 import com.chuckerteam.chucker.internal.support.JsonConverter
 import com.chuckerteam.chucker.internal.support.NotificationHelper
-import com.chuckerteam.chucker.internal.support.SseParser
 import com.chuckerteam.chucker.internal.support.TransactionDetailsHarSharable
 import com.chuckerteam.chucker.internal.support.TransactionListDetailsSharable
 import com.chuckerteam.chucker.internal.support.TransactionWriteQueue
@@ -96,7 +96,7 @@ public class ChuckerCollector
             snapshot: HttpTransaction,
             events: List<SseEvent>,
             showNotification: Boolean = false,
-            maxSseEvents: Int = SseParser.MAX_SSE_EVENTS,
+            maxSseEvents: Int = DEFAULT_MAX_SSE_EVENTS,
         ) {
             writeQueue.enqueueSseUpdate(
                 liveTransaction = liveTransaction,

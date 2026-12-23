@@ -19,6 +19,7 @@ import java.util.concurrent.atomic.AtomicLong
 
 internal class ChuckerInterceptorDelegate(
     maxContentLength: Long = 250000L,
+    maxSseEvents: Int? = null,
     headersToRedact: Set<String> = emptySet(),
     alwaysReadResponseBody: Boolean = false,
     cacheDirectoryProvider: CacheDirectoryProvider,
@@ -53,7 +54,7 @@ internal class ChuckerInterceptorDelegate(
                 latestById[transaction.id] = transaction
                 transactions.add(transaction)
             }
-            every { onSseEvents(any(), any(), any(), any()) } answers {
+            every { onSseEvents(any(), any(), any(), any(), any()) } answers {
                 val live = args[0] as HttpTransaction
                 val snapshot = args[1] as HttpTransaction
 
@@ -70,7 +71,10 @@ internal class ChuckerInterceptorDelegate(
                 sseUpdates.add(snapshot)
                 if (events.isNotEmpty()) {
                     val attached = events.map { it.copy(transactionId = live.id) }
-                    sseEventsById.getOrPut(live.id) { CopyOnWriteArrayList() }.addAll(attached)
+                    val window = sseEventsById.getOrPut(live.id) { CopyOnWriteArrayList() }
+                    window.addAll(attached)
+                    val excess = window.size - (args[4] as Int)
+                    if (excess > 0) window.subList(0, excess).clear()
                 }
             }
             every { scheduleSseFlush(any(), any()) } answers { Job() }
@@ -81,6 +85,7 @@ internal class ChuckerInterceptorDelegate(
             .Builder(context = mockContext)
             .collector(mockCollector)
             .maxContentLength(maxContentLength)
+            .also { builder -> maxSseEvents?.let(builder::maxSseEvents) }
             .redactHeaders(headersToRedact)
             .alwaysReadResponseBody(alwaysReadResponseBody)
             .cacheDirectorProvider(cacheDirectoryProvider)
