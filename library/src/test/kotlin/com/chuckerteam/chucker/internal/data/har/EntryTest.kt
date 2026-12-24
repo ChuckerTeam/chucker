@@ -10,6 +10,7 @@ import com.chuckerteam.chucker.util.HarTestUtils
 import com.google.common.truth.Truth.assertThat
 import org.junit.Test
 import java.util.Date
+import java.util.TimeZone
 
 internal class EntryTest {
     @Test
@@ -19,6 +20,21 @@ internal class EntryTest {
 
         assertThat(Entry.DateFormat.get()!!.parse(entry!!.startedDateTime))
             .isEqualTo(Date(transaction.requestDate!!))
+    }
+
+    @Test
+    fun `start datetime is in UTC on a device in another time zone`() {
+        val defaultTimeZone = TimeZone.getDefault()
+        TimeZone.setDefault(TimeZone.getTimeZone("Asia/Tokyo"))
+        Entry.DateFormat.remove()
+        try {
+            val entry = HarTestUtils.createEntry("GET")
+
+            assertThat(entry?.startedDateTime).isEqualTo("1970-01-01T00:21:40.000Z")
+        } finally {
+            TimeZone.setDefault(defaultTimeZone)
+            Entry.DateFormat.remove()
+        }
     }
 
     @Test
