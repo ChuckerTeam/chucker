@@ -35,7 +35,7 @@ playServicesCronet = "18.1.1"
 # Debug and Quality Control
 binaryCompatibilityValidator = "0.18.2"
 detekt = "1.23.8"
-ktLintGradle = "14.2.0"
+ktLintGradle = "15.0.1"
 leakcanary = "2.14"
 
 # Apollo
