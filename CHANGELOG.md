@@ -11,7 +11,7 @@ Please add your entries according to this format.
 
 -   Fixed "Share as text" and "Share as cURL" crashing with `TransactionTooLargeException` on large payloads. They are hidden for large transactions and fall back to sharing a file if the text is still too long [#1160]
 -   Fixed "Share as cURL" not quoting the URL. The shell cut it at the first `&`, and zsh rejected every URL with a query string [#1753]
--   Fixed the start time of requests in HAR exports. It was the local time of the device marked as UTC
+-   Fixed the start time of requests in HAR exports. It was the local time of the device marked as UTC [#1754]
 
 ### Dependency Updates
 
@@ -718,3 +718,4 @@ Initial release.
 [#1690]: https://github.com/ChuckerTeam/chucker/pull/1690
 [#1698]: https://github.com/ChuckerTeam/chucker/issues/1698
 [#1753]: https://github.com/ChuckerTeam/chucker/pull/1753
+[#1754]: https://github.com/ChuckerTeam/chucker/pull/1754
