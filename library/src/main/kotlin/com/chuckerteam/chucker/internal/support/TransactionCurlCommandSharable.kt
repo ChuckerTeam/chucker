@@ -19,7 +19,7 @@ internal class TransactionCurlCommandSharable(
                 if (isCompressed(header)) {
                     compressed = true
                 }
-                val headerValue = escapeHeaderValue(header.value)
+                val headerValue = escapeDoubleQuoted(header.value)
                 writeUtf8(" -H \"${header.name}: ${headerValue}\"")
             }
 
@@ -27,7 +27,13 @@ internal class TransactionCurlCommandSharable(
             if (!requestBody.isNullOrEmpty()) {
                 writeUtf8(" --data $'${escapeRequestBody(requestBody)}'")
             }
-            writeUtf8((if (compressed) " --compressed " else " ") + transaction.getFormattedUrl(encode = true))
+            if (compressed) {
+                writeUtf8(" --compressed")
+            }
+
+            // without the quotes the shell ends the command at '&', and zsh tries to expand '?'
+            val url = escapeDoubleQuoted(transaction.getFormattedUrl(encode = true))
+            writeUtf8(" \"$url\"")
         }
 
     private fun isCompressed(header: HttpHeader): Boolean =
@@ -37,7 +43,7 @@ internal class TransactionCurlCommandSharable(
                 "br".contains(header.value, ignoreCase = true)
         )
 
-    private fun escapeHeaderValue(value: String): String {
+    private fun escapeDoubleQuoted(value: String): String {
         // escape characters that keep their special meaning inside double quotes
         return value
             .replace("\\", "\\\\")
