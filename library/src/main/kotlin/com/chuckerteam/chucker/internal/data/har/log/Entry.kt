@@ -10,6 +10,7 @@ import com.google.gson.annotations.SerializedName
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import java.util.TimeZone
 
 // https://github.com/ahmadnassri/har-spec/blob/master/versions/1.2.md#entries
 // http://www.softwareishard.com/blog/har-12-spec/#entries
@@ -36,7 +37,9 @@ internal data class Entry(
 
     @VisibleForTesting
     object DateFormat : ThreadLocal<SimpleDateFormat>() {
-        override fun initialValue(): SimpleDateFormat = SimpleDateFormat(DATE_FORMAT, Locale.US)
+        // the 'Z' in the format is a literal and stands for UTC
+        override fun initialValue(): SimpleDateFormat =
+            SimpleDateFormat(DATE_FORMAT, Locale.US).apply { timeZone = TimeZone.getTimeZone("UTC") }
     }
 
     companion object {
