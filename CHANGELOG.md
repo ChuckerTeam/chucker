@@ -7,6 +7,8 @@ Please add your entries according to this format.
 
 ### Added
 
+-   Added Brazilian Portuguese translation
+
 ### Fixed
 
 -   Fixed "Share as text" and "Share as cURL" crashing with `TransactionTooLargeException` on large payloads. They are hidden for large transactions and fall back to sharing a file if the text is still too long [#1160]
