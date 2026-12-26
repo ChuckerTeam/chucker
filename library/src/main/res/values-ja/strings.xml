@@ -90,7 +90,7 @@
     <string name="chucker_sse_header_live_capped">ライブ | %1$s (%2$d 件保存済み)</string>
     <string name="chucker_sse_header_closed_capped">終了 | %1$s (%2$d 件保存済み)</string>
     <string name="chucker_sse_events_empty_live">イベントを待機中…</string>
-    <string name="chucker_sse_events_empty_closed">受信したイベントはありません</string>
+    <string name="chucker_sse_events_empty_closed">保存されたイベントはありません</string>
     <string name="chucker_sse_search_no_matches">一致するイベントがありません</string>
     <string name="chucker_sse_event_copied">イベントをコピーしました</string>
 </resources>

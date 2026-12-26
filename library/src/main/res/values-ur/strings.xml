@@ -91,7 +91,7 @@
     <string name="chucker_sse_header_live_capped">لائیو | %1$s (محفوظ شدہ: %2$d)</string>
     <string name="chucker_sse_header_closed_capped">بند | %1$s (محفوظ شدہ: %2$d)</string>
     <string name="chucker_sse_events_empty_live">ایونٹس کا انتظار ہے…</string>
-    <string name="chucker_sse_events_empty_closed">کوئی ایونٹ موصول نہیں ہوا</string>
+    <string name="chucker_sse_events_empty_closed">کوئی ایونٹ محفوظ نہیں ہوا</string>
     <string name="chucker_sse_search_no_matches">کوئی مماثل ایونٹ نہیں</string>
     <string name="chucker_sse_event_copied">ایونٹ کاپی ہو گیا</string>
 </resources>

@@ -93,7 +93,7 @@
     <string name="chucker_sse_header_live_capped">Live | %1$s (сохранено: %2$d)</string>
     <string name="chucker_sse_header_closed_capped">Закрыто | %1$s (сохранено: %2$d)</string>
     <string name="chucker_sse_events_empty_live">Ожидание событий…</string>
-    <string name="chucker_sse_events_empty_closed">События не получены</string>
+    <string name="chucker_sse_events_empty_closed">Нет сохранённых событий</string>
     <string name="chucker_sse_search_no_matches">Нет подходящих событий</string>
     <string name="chucker_sse_event_copied">Событие скопировано</string>
 </resources>
