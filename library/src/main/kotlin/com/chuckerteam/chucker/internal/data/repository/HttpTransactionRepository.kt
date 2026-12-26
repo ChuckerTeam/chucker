@@ -4,6 +4,7 @@ import androidx.lifecycle.LiveData
 import com.chuckerteam.chucker.internal.data.entity.HttpTransaction
 import com.chuckerteam.chucker.internal.data.entity.HttpTransactionTuple
 import com.chuckerteam.chucker.internal.data.entity.SseEvent
+import com.chuckerteam.chucker.internal.support.SseParser
 
 /**
  * Repository Interface representing all the operations that are needed to let Chucker work
@@ -51,6 +52,7 @@ internal interface HttpTransactionRepository {
     suspend fun updateTransactionAndInsertSseEvents(
         transaction: HttpTransaction,
         events: List<SseEvent>,
+        maxSseEvents: Int = SseParser.MAX_SSE_EVENTS,
     ): Int
 
     fun getSseEvents(transactionId: Long): LiveData<List<SseEvent>>

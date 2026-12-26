@@ -34,7 +34,7 @@ internal class ChuckerInterceptorDelegate(
         }
     private val mockCollector =
         mockk<ChuckerCollector> {
-            every { onRequestSent(any()) } returns Unit
+            every { onRequestSent(any()) } returns true
             every { onResponseReceived(any()) } answers {
                 val transaction = (args[0] as HttpTransaction)
                 transaction.id = idGenerator.getAndIncrement()

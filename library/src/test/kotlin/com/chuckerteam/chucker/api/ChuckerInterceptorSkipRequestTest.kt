@@ -8,6 +8,7 @@ import com.chuckerteam.chucker.util.readByteStringBody
 import com.google.common.truth.Truth.assertThat
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.verify
 import okhttp3.Headers
 import okhttp3.HttpUrl
 import okhttp3.Interceptor
@@ -31,6 +32,24 @@ internal class ChuckerInterceptorSkipRequestTest {
 
     @TempDir
     lateinit var tempDir: File
+
+    @Test
+    fun `a rejected insert lets the call proceed without capturing the response`() {
+        val collector = mockk<ChuckerCollector> { every { onRequestSent(any()) } returns false }
+        val interceptor =
+            ChuckerInterceptor
+                .Builder(mockk())
+                .collector(collector)
+                .createShortcut(false)
+                .build()
+        val chain = getChainFor("example.com")
+        val response = mockk<okhttp3.Response>()
+        every { chain.proceed(any()) } returns response
+
+        assertThat(interceptor.intercept(chain)).isSameInstanceAs(response)
+        verify(exactly = 1) { collector.onRequestSent(any()) }
+        verify(exactly = 0) { collector.onResponseReceived(any()) }
+    }
 
     @ParameterizedTest
     @EnumSource(value = ClientFactory::class)
