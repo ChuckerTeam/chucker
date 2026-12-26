@@ -9,39 +9,47 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import java.util.IdentityHashMap
 
 /**
  * Serializes writes in enqueue order, except that pending maintenance and snapshots of the same
  * stream coalesce in place. After insertion a request follows either the HTTP update path or
  * the SSE path, so a full HTTP update cannot overwrite a coalesced snapshot of the same request.
  *
- * A slow database can accumulate distinct requests. Never drop inserts, responses or stream
- * closes to make room. Each stream retains at most one pending batch of its latest events.
+ * At most [maxPendingOps] writes wait behind the active write. This bounds the operation count,
+ * not payload bytes. HTTP writes and final SSE snapshots can displace maintenance and live SSE
+ * updates. If no slot can be reclaimed, drop the incoming write rather than waiting for Room.
+ * A lost final write can leave an incomplete transaction in history.
  */
 internal class TransactionWriteQueue(
     private val scope: CoroutineScope,
     private val ioDispatcher: CoroutineDispatcher,
     private val repositoryProvider: () -> HttpTransactionRepository,
+    private val maxPendingOps: Int = DEFAULT_MAX_PENDING_OPS,
 ) {
     private val lock = Any()
     private val pending = ArrayDeque<WriteOp>()
-    private val pendingSseByTx = IdentityHashMap<HttpTransaction, WriteOp.SseUpdate>()
-    private var pendingMaintenance: WriteOp.Maintenance? = null
+    private var droppedWrites = 0L
     private var workerStarted = false
+
+    init {
+        require(maxPendingOps > 0)
+    }
 
     fun enqueueInsert(
         transaction: HttpTransaction,
         onInserted: (HttpTransaction) -> Unit = {},
-    ) {
-        enqueueOp(WriteOp.Insert(transaction, onInserted))
-    }
+    ): Boolean = enqueue { WriteOp.Insert(transaction, onInserted) }
 
     fun enqueueUpdate(
         transaction: HttpTransaction,
         onUpdated: (Int) -> Unit = {},
     ) {
-        enqueueOp(WriteOp.Update(transaction, onUpdated))
+        enqueue {
+            // A queued insert still holds this live object and will write the complete response
+            // and notify once. Once polled, the insert may already have read the request fields.
+            if (pending.any { it is WriteOp.Insert && it.transaction === transaction }) return
+            WriteOp.Update(transaction, onUpdated)
+        }
     }
 
     fun enqueueSseUpdate(
@@ -52,13 +60,11 @@ internal class TransactionWriteQueue(
         maxSseEvents: Int = SseParser.MAX_SSE_EVENTS,
         onUpdated: (HttpTransaction, Int, Boolean) -> Unit = { _, _, _ -> },
     ) {
-        synchronized(lock) {
+        enqueue {
+            val existing = pending.firstOrNull { it is WriteOp.SseUpdate && it.liveTransaction === liveTransaction }
             val op =
-                pendingSseByTx.getOrPut(liveTransaction) {
-                    WriteOp
-                        .SseUpdate(liveTransaction, snapshot, maxSseEvents, showNotification, onUpdated)
-                        .also { pending.addLast(it) }
-                }
+                existing as? WriteOp.SseUpdate
+                    ?: WriteOp.SseUpdate(liveTransaction, snapshot, maxSseEvents, showNotification, onUpdated)
             op.snapshot = snapshot
             op.showNotification = op.showNotification || showNotification
             op.onUpdated = onUpdated
@@ -68,30 +74,64 @@ internal class TransactionWriteQueue(
                 }
             }
             if (liveTransaction.sseEventsTruncated) snapshot.sseEventsTruncated = true
-            ensureWorkerStartedLocked()
+            if (existing != null) return
+            op
         }
     }
 
     fun enqueueMaintenance(action: suspend () -> Unit) {
-        synchronized(lock) {
-            val existing = pendingMaintenance
-            if (existing != null) {
-                existing.action = action
-            } else {
-                val op = WriteOp.Maintenance(action)
-                pendingMaintenance = op
-                pending.addLast(op)
-            }
-            ensureWorkerStartedLocked()
+        enqueue {
+            if (pending.any { it is WriteOp.Maintenance }) return
+            WriteOp.Maintenance(action)
         }
     }
 
-    private fun enqueueOp(op: WriteOp) {
+    // Coalesce and admit under the same lock so a worker cannot poll an entry mid-merge.
+    private inline fun enqueue(create: () -> WriteOp): Boolean {
+        val accepted: Boolean
+        val losses: Long
         synchronized(lock) {
-            pending.addLast(op)
-            ensureWorkerStartedLocked()
+            val op = create()
+            val dropped = if (pending.size < maxPendingOps) null else evictFor(op)
+            accepted = dropped !== op
+            if (accepted) {
+                pending.addLast(op)
+                ensureWorkerStartedLocked()
+            }
+            if (dropped == null || dropped is WriteOp.Maintenance) return accepted
+            if (dropped is WriteOp.SseUpdate && dropped.events.isNotEmpty()) {
+                dropped.liveTransaction.sseEventsTruncated = true
+            }
+            losses = ++droppedWrites
         }
+        if (losses == 1L || losses % LOG_INTERVAL == 0L) {
+            Logger.warn("Chucker write queue full ($maxPendingOps). Capture writes dropped: $losses")
+        }
+        return accepted
     }
+
+    // Return the displaced write, or the incoming write when all slots are protected.
+    private fun evictFor(incoming: WriteOp): WriteOp {
+        val lowest = pending.minByOrNull { it.priority } ?: return incoming
+        if (lowest.priority >= incoming.priority) return incoming
+        pending.remove(lowest)
+        return lowest
+    }
+
+    private enum class Priority { MAINTENANCE, LIVE_COUNT, LIVE_EVENTS, TRANSACTION }
+
+    private val WriteOp.priority: Priority
+        get() =
+            when (this) {
+                is WriteOp.Maintenance -> Priority.MAINTENANCE
+                is WriteOp.Insert, is WriteOp.Update -> Priority.TRANSACTION
+                is WriteOp.SseUpdate ->
+                    when {
+                        snapshot.sseStreamClosed -> Priority.TRANSACTION
+                        events.isEmpty() -> Priority.LIVE_COUNT
+                        else -> Priority.LIVE_EVENTS
+                    }
+            }
 
     private fun ensureWorkerStartedLocked() {
         if (workerStarted || !scope.isActive) return
@@ -99,29 +139,21 @@ internal class TransactionWriteQueue(
         scope.launch(ioDispatcher) {
             try {
                 while (isActive) {
-                    val op = pollNextOpLocked() ?: break
+                    val op = synchronized(lock) { pending.removeFirstOrNull() } ?: break
                     executeOpSafely(op)
                 }
             } finally {
-                synchronized(lock) {
-                    workerStarted = false
-                    // An enqueue may have raced with the empty poll.
-                    if (pending.isNotEmpty()) ensureWorkerStartedLocked()
-                }
+                val losses =
+                    synchronized(lock) {
+                        workerStarted = false
+                        // An enqueue may have raced with the empty poll.
+                        if (pending.isNotEmpty()) ensureWorkerStartedLocked()
+                        droppedWrites.also { droppedWrites = 0L }
+                    }
+                if (losses > 1L) Logger.warn("Dropped $losses capture writes during queue overload.")
             }
         }
     }
-
-    private fun pollNextOpLocked(): WriteOp? =
-        synchronized(lock) {
-            val op = pending.removeFirstOrNull() ?: return@synchronized null
-            when (op) {
-                is WriteOp.SseUpdate -> pendingSseByTx.remove(op.liveTransaction)
-                is WriteOp.Maintenance -> pendingMaintenance = null
-                is WriteOp.Insert, is WriteOp.Update -> Unit
-            }
-            op
-        }
 
     private suspend fun executeOpSafely(op: WriteOp) {
         try {
@@ -187,7 +219,12 @@ internal class TransactionWriteQueue(
         }
 
         class Maintenance(
-            var action: suspend () -> Unit,
+            val action: suspend () -> Unit,
         ) : WriteOp()
+    }
+
+    private companion object {
+        const val DEFAULT_MAX_PENDING_OPS = 128
+        const val LOG_INTERVAL = 100L
     }
 }

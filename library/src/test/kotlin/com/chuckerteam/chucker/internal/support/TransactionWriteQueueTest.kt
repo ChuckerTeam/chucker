@@ -1,10 +1,13 @@
 package com.chuckerteam.chucker.internal.support
 
+import com.chuckerteam.chucker.api.Chucker
 import com.chuckerteam.chucker.internal.data.entity.HttpTransaction
 import com.chuckerteam.chucker.internal.data.entity.SseEvent
 import com.chuckerteam.chucker.internal.data.repository.HttpTransactionRepository
 import com.chuckerteam.chucker.util.NoLoggerRule
 import com.google.common.truth.Truth.assertThat
+import io.mockk.every
+import io.mockk.mockk
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -15,111 +18,112 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
-import java.util.concurrent.ConcurrentHashMap
-import java.util.concurrent.CopyOnWriteArrayList
-import java.util.concurrent.atomic.AtomicInteger
-import java.util.concurrent.atomic.AtomicLong
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @ExtendWith(NoLoggerRule::class)
 internal class TransactionWriteQueueTest {
     @Test
-    fun `enforces parent insert before coalesced sse batches and final closed snapshot`() =
-        runTest {
-            val workerScope = TestScope(StandardTestDispatcher(testScheduler))
-            val insertGate = CompletableDeferred<Unit>()
-            val repo = FakeWriteRepository(insertGate = insertGate)
-            val queue = TransactionWriteQueue(workerScope, StandardTestDispatcher(testScheduler), { repo })
-
-            val liveTx = HttpTransaction().apply { url = "https://example.com/sse" }
-            queue.enqueueInsert(liveTx)
-
-            repeat(50) { idx ->
-                val snapshot =
-                    liveTx.copyForUpdate().apply {
-                        isSse = true
-                        sseEventCount = idx + 1
-                    }
-                queue.enqueueSseUpdate(liveTx, snapshot, listOf(event(idx)), showNotification = idx == 0)
-            }
-            val closedSnapshot =
-                liveTx.copyForUpdate().apply {
-                    isSse = true
-                    sseEventCount = 50
-                    sseStreamClosed = true
-                }
-            queue.enqueueSseUpdate(liveTx, closedSnapshot, emptyList(), showNotification = false)
-
-            testScheduler.runCurrent()
-            assertThat(repo.sseUpdateCalls.get()).isEqualTo(0)
-
-            insertGate.complete(Unit)
-            testScheduler.advanceUntilIdle()
-
-            assertThat(repo.log).containsExactly("insert:1", "sse:1:events=50:closed=true")
-            assertThat(repo.sseUpdateCalls.get()).isEqualTo(1)
-            assertThat(repo.storedTx[1L]?.sseStreamClosed).isTrue()
-            assertThat(repo.storedEvents[1L]).hasSize(50)
-            workerScope.cancel()
-        }
-
-    @Test
-    fun `isolates single database failure and preserves multi-connection ordering`() =
-        runTest {
-            val workerScope = TestScope(StandardTestDispatcher(testScheduler))
-            val repo = FakeWriteRepository(updateFailure = IllegalStateException("DB error"))
-            val queue = TransactionWriteQueue(workerScope, StandardTestDispatcher(testScheduler), { repo })
-
-            val broken = HttpTransaction().apply { url = "https://example.com/fail" }
-            val healthy = HttpTransaction().apply { url = "https://example.com/ok" }
-
-            queue.enqueueUpdate(broken) // throws
-            queue.enqueueInsert(healthy)
-            queue.enqueueSseUpdate(
-                healthy,
-                healthy.copyForUpdate().apply {
-                    isSse = true
-                    sseStreamClosed = true
-                    sseEventCount = 1
-                },
-                listOf(event(0)),
-            )
-
-            testScheduler.advanceUntilIdle()
-
-            assertThat(repo.log).containsExactly("update:0", "insert:1", "sse:1:events=1:closed=true").inOrder()
-            assertThat(healthy.id).isGreaterThan(0L)
-            assertThat(repo.storedTx[healthy.id]?.sseStreamClosed).isTrue()
-            assertThat(repo.storedEvents[healthy.id]).hasSize(1)
-            workerScope.cancel()
-        }
-
-    @Test
-    fun `slow database preserves every insert response and close across a burst`() =
+    fun `response merges into a pending insert even when full but follows an in-flight insert`() =
         runTest {
             val gate = CompletableDeferred<Unit>()
             val repo = FakeWriteRepository(insertGate = gate)
-            val queue = TransactionWriteQueue(this, StandardTestDispatcher(testScheduler), { repo })
-            val stream = HttpTransaction()
-            queue.enqueueInsert(stream)
+            val queue = TransactionWriteQueue(this, StandardTestDispatcher(testScheduler), { repo }, maxPendingOps = 2)
+            val active = HttpTransaction()
+            val pending = HttpTransaction()
+            queue.enqueueInsert(active)
             testScheduler.runCurrent()
-            var maintenanceRuns = 0
-            var updates = 0
-            repeat(200) {
-                val tx = HttpTransaction()
-                queue.enqueueInsert(tx)
-                queue.enqueueUpdate(tx) { updates += it }
-                queue.enqueueMaintenance { maintenanceRuns++ }
-            }
-            queue.enqueueSseUpdate(stream, stream.copyForUpdate().apply { sseStreamClosed = true }, listOf(event(0)))
+            queue.enqueueInsert(pending)
+            active.responseCode = 200
+            queue.enqueueUpdate(active)
+            pending.responseCode = 204
+            queue.enqueueUpdate(pending)
+
             gate.complete(Unit)
             testScheduler.advanceUntilIdle()
 
-            assertThat(repo.storedTx).hasSize(201)
-            assertThat(updates).isEqualTo(200)
-            assertThat(maintenanceRuns).isEqualTo(1)
+            assertThat(repo.log).containsExactly("insert:1", "insert:2", "update:1").inOrder()
+            assertThat(repo.storedTx[pending.id]?.responseCode).isEqualTo(204)
+        }
+
+    @Test
+    fun `a full queue protects accepted writes and admits requests again after draining`() =
+        runTest {
+            val repo = FakeWriteRepository()
+            val queue = TransactionWriteQueue(this, StandardTestDispatcher(testScheduler), { repo }, maxPendingOps = 2)
+            val stream = HttpTransaction()
+            queue.enqueueInsert(stream)
+            queue.enqueueSseUpdate(stream, stream.copyForUpdate(), listOf(event(0)))
+            val closed = stream.copyForUpdate().apply { sseStreamClosed = true }
+            queue.enqueueSseUpdate(stream, closed, listOf(event(1)))
+            val previousLogger = Chucker.logger
+            val warnings = mutableListOf<String>()
+            try {
+                Chucker.logger = mockk { every { warn(capture(warnings), any()) } returns Unit }
+                repeat(8) { assertThat(queue.enqueueInsert(HttpTransaction())).isFalse() }
+                queue.enqueueUpdate(HttpTransaction().apply { id = 42L })
+                val other = HttpTransaction().apply { id = 43L }
+                queue.enqueueSseUpdate(other, other.copyForUpdate().apply { sseStreamClosed = true }, emptyList())
+                testScheduler.advanceUntilIdle()
+            } finally {
+                Chucker.logger = previousLogger
+            }
+
+            assertThat(warnings).hasSize(2)
+            assertThat(warnings.last()).contains("10")
+
+            assertThat(repo.log).containsExactly("insert:1", "sse:1:events=2:closed=true").inOrder()
+            assertThat(queue.enqueueInsert(HttpTransaction())).isTrue()
+            testScheduler.advanceUntilIdle()
+            assertThat(repo.storedTx).hasSize(2)
+        }
+
+    @Test
+    fun `HTTP and final writes displace maintenance then count updates then event batches`() =
+        runTest {
+            val repo = FakeWriteRepository()
+            val queue = TransactionWriteQueue(this, StandardTestDispatcher(testScheduler), { repo }, maxPendingOps = 3)
+            val events = HttpTransaction()
+            val counts = HttpTransaction()
+            repo.insertTransaction(events)
+            repo.insertTransaction(counts)
+            queue.enqueueSseUpdate(events, events.copyForUpdate(), listOf(event(0)))
+            queue.enqueueSseUpdate(counts, counts.copyForUpdate(), emptyList())
+            var maintained = false
+            queue.enqueueMaintenance { maintained = true }
+            assertThat(queue.enqueueInsert(HttpTransaction())).isTrue()
+            val http = HttpTransaction()
+            repo.insertTransaction(http)
+            queue.enqueueUpdate(http)
+            assertThat(events.sseEventsTruncated).isFalse()
+            queue.enqueueSseUpdate(counts, counts.copyForUpdate().apply { sseStreamClosed = true }, emptyList())
+            testScheduler.advanceUntilIdle()
+
+            assertThat(maintained).isFalse()
+            assertThat(repo.log).contains("update:${http.id}")
+            assertThat(events.sseEventsTruncated).isTrue()
+            assertThat(counts.sseEventsTruncated).isFalse()
+            assertThat(repo.storedTx[counts.id]?.sseStreamClosed).isTrue()
+            assertThat(repo.storedEvents[events.id]).isNull()
+        }
+
+    @Test
+    fun `lost live events are reported on the next close without displacing HTTP writes`() =
+        runTest {
+            val repo = FakeWriteRepository()
+            val queue = TransactionWriteQueue(this, StandardTestDispatcher(testScheduler), { repo }, maxPendingOps = 1)
+            val stream = HttpTransaction()
+            repo.insertTransaction(stream)
+            val closed = stream.copyForUpdate().apply { sseStreamClosed = true }
+            val request = HttpTransaction()
+            queue.enqueueInsert(request)
+            queue.enqueueSseUpdate(stream, stream.copyForUpdate(), listOf(event(0)))
+            testScheduler.advanceUntilIdle()
+            queue.enqueueSseUpdate(stream, closed, emptyList())
+            testScheduler.advanceUntilIdle()
+
+            assertThat(request.id).isGreaterThan(0L)
+            assertThat(repo.storedTx[stream.id]?.sseEventsTruncated).isTrue()
             assertThat(repo.storedTx[stream.id]?.sseStreamClosed).isTrue()
-            assertThat(repo.storedEvents[stream.id]).hasSize(1)
         }
 
     @Test
@@ -144,9 +148,9 @@ internal class TransactionWriteQueueTest {
         }
 
     @Test
-    fun `local cancellation and repository errors do not strand pending or future writes`() =
+    fun `a failed write preserves the order of pending and future writes`() =
         runTest {
-            for (failure in listOf(CancellationException(), AssertionError())) {
+            for (failure in listOf(IllegalStateException(), CancellationException(), AssertionError())) {
                 val repo = FakeWriteRepository(updateFailure = failure)
                 val queue = TransactionWriteQueue(this, StandardTestDispatcher(testScheduler), { repo })
                 queue.enqueueUpdate(HttpTransaction())
@@ -187,17 +191,16 @@ internal class TransactionWriteQueueTest {
         private val insertGate: CompletableDeferred<Unit>? = null,
         private val updateFailure: Throwable? = null,
     ) : HttpTransactionRepository {
-        private val nextId = AtomicLong(0L)
-        val storedTx = ConcurrentHashMap<Long, HttpTransaction>()
-        val storedEvents = ConcurrentHashMap<Long, MutableList<SseEvent>>()
-        val log = CopyOnWriteArrayList<String>()
-        val sseUpdateCalls = AtomicInteger(0)
+        private var nextId = 0L
+        val storedTx = mutableMapOf<Long, HttpTransaction>()
+        val storedEvents = mutableMapOf<Long, MutableList<SseEvent>>()
+        val log = mutableListOf<String>()
 
         override suspend fun insertTransaction(transaction: HttpTransaction) {
             insertGate?.await()
-            val id = nextId.incrementAndGet()
+            val id = ++nextId
             transaction.id = id
-            storedTx[id] = transaction
+            storedTx[id] = transaction.copyForUpdate()
             log.add("insert:$id")
         }
 
@@ -213,7 +216,6 @@ internal class TransactionWriteQueueTest {
             events: List<SseEvent>,
             maxSseEvents: Int,
         ): Int {
-            sseUpdateCalls.incrementAndGet()
             val rows = if (storedTx.containsKey(transaction.id)) 1 else 0
             if (rows > 0) {
                 storedTx[transaction.id] = transaction
