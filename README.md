@@ -134,6 +134,15 @@ The raw response preview still follows `maxContentLength`. If Chucker receives a
 the captured bytes on close. When the compressed body exceeds that byte limit, the count and window cover only
 the events Chucker could decode from the captured portion.
 
+### Capture under load
+
+Each collector queues up to 128 pending database writes in addition to the active write.
+This limits the number of operations. Memory usage also depends on body sizes and the SSE window.
+When the queue fills, HTTP writes and stream closures take priority over cleanup and intermediate SSE updates.
+If no lower-priority work can be removed, Chucker drops the incoming write. OkHttp threads never wait for
+the queue to drain. Chucker logs capture loss in Logcat. A request may be missing from history, a response
+may appear incomplete, or a closed stream may still appear live.
+
 ### Redact-Header 👮‍♂️
 
 **Warning** The data generated and stored when using Chucker may contain sensitive information such as Authorization or Cookie headers, and the contents of request and response bodies.

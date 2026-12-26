@@ -259,7 +259,7 @@ internal class ResponseProcessor(
             nowMillis: Long,
         ) {
             transaction.sseEventCount = totalEventCount
-            transaction.sseEventsTruncated = transaction.sseEventsTruncated || isTruncated
+            if (isTruncated) transaction.sseEventsTruncated = true
             transaction.responsePayloadSize = totalByteCount
             transaction.tookMs = computeTookMs(transaction, nowMillis)
             collector.onSseEvents(
@@ -286,7 +286,7 @@ internal class ResponseProcessor(
             } finally {
                 transaction.sseStreamClosed = true
                 transaction.sseEventCount = totalEventCount
-                transaction.sseEventsTruncated = transaction.sseEventsTruncated || isTruncated
+                if (isTruncated) transaction.sseEventsTruncated = true
                 transaction.responsePayloadSize = totalByteCount
                 transaction.tookMs = computeTookMs(transaction, nowMillis)
                 collector.onSseEvents(
