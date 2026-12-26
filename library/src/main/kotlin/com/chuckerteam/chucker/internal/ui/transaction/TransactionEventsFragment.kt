@@ -117,7 +117,7 @@ internal class TransactionEventsFragment :
         val countLabel =
             resources.getQuantityString(R.plurals.chucker_sse_event_count, count, count)
         val isClosed = transaction?.sseStreamClosed == true
-        val isTruncated = transaction?.sseEventsTruncated == true && allEvents.isNotEmpty()
+        val isTruncated = transaction?.sseEventsTruncated == true
 
         viewBinding.eventsHeader.text =
             when {
