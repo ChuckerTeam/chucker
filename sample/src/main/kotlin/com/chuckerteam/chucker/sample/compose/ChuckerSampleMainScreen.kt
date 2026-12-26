@@ -65,6 +65,7 @@ internal fun ChuckerSampleMainScreen(
     onExportToLogFile: () -> Unit,
     onExportToHarFile: () -> Unit,
     isChuckerInOpMode: Boolean,
+    onDoSse: () -> Unit = {},
 ) {
     val isExpandedWidth = widthSizeClass == WindowWidthSizeClass.Expanded
 
@@ -111,6 +112,7 @@ internal fun ChuckerSampleMainScreen(
                             onInterceptorTypeLabelClick = onInterceptorTypeLabelClick,
                             onDoHttp = onDoHttp,
                             onDoGraphQL = onDoGraphQL,
+                            onDoSse = onDoSse,
                             onLaunchChucker = onLaunchChucker,
                             onExportToLogFile = onExportToLogFile,
                             onExportToHarFile = onExportToHarFile,
@@ -159,6 +161,7 @@ internal fun ChuckerSampleMainScreen(
                         onInterceptorTypeLabelClick = onInterceptorTypeLabelClick,
                         onDoHttp = onDoHttp,
                         onDoGraphQL = onDoGraphQL,
+                        onDoSse = onDoSse,
                         onLaunchChucker = onLaunchChucker,
                         onExportToLogFile = onExportToLogFile,
                         onExportToHarFile = onExportToHarFile,

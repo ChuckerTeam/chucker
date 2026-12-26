@@ -152,6 +152,7 @@ internal class TransactionAdapter internal constructor(
 
             itemBinding.apply {
                 displayGraphQlFields(transaction.graphQlOperationName, transaction.graphQlDetected)
+                displaySseFields(transaction)
                 path.text = "${transaction.method} ${transaction.getFormattedPath(encode = false)}"
                 host.text = transaction.host
                 timeStart.text = DateFormat.getTimeInstance().format(transaction.requestDate)
@@ -248,4 +249,31 @@ private fun ChuckerListItemTransactionBinding.displayGraphQlFields(
         graphqlPath.text = graphQlOperationName
             ?: root.resources.getString(R.string.chucker_graphql_operation_is_empty)
     }
+}
+
+private fun ChuckerListItemTransactionBinding.displaySseFields(transaction: HttpTransactionTuple) {
+    sseInfo.isVisible = transaction.isSse
+    if (!transaction.isSse) return
+
+    val resources = root.resources
+    val countLabel =
+        resources.getQuantityString(
+            R.plurals.chucker_sse_event_count,
+            transaction.sseEventCount,
+            transaction.sseEventCount,
+        )
+    val summaryRes =
+        if (transaction.sseStreamClosed) {
+            R.string.chucker_sse_row_closed
+        } else {
+            R.string.chucker_sse_row_live
+        }
+    val textColorRes =
+        if (transaction.sseStreamClosed) {
+            R.color.chucker_status_default
+        } else {
+            R.color.chucker_color_primary
+        }
+    sseInfo.text = resources.getString(summaryRes, countLabel)
+    sseInfo.setTextColor(ContextCompat.getColor(root.context, textColorRes))
 }

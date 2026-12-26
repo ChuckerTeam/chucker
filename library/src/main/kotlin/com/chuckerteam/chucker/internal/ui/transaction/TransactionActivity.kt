@@ -35,10 +35,13 @@ internal class TransactionActivity : BaseChuckerActivity() {
     }
 
     private lateinit var transactionBinding: ChuckerActivityTransactionBinding
+    private lateinit var pagerAdapter: TransactionPagerAdapter
+    private var initialTabRestored = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         transactionBinding = ChuckerActivityTransactionBinding.inflate(layoutInflater)
+        val preferredTabPosition = selectedTabPosition
 
         with(transactionBinding) {
             setContentView(root)
@@ -54,6 +57,19 @@ internal class TransactionActivity : BaseChuckerActivity() {
             this,
             Observer { transactionBinding.toolbarTitle.text = it },
         )
+
+        viewModel.isSseTransaction.observe(this) { isSse ->
+            pagerAdapter.setShowEventsTab(isSse)
+            val maxIndex = pagerAdapter.count - 1
+            if (!initialTabRestored && isSse) {
+                initialTabRestored = true
+                if (preferredTabPosition in 0..maxIndex) {
+                    transactionBinding.viewPager.currentItem = preferredTabPosition
+                }
+            } else if (transactionBinding.viewPager.currentItem > maxIndex) {
+                transactionBinding.viewPager.currentItem = maxIndex
+            }
+        }
     }
 
     private fun applyInset() {
@@ -202,7 +218,8 @@ internal class TransactionActivity : BaseChuckerActivity() {
     }
 
     private fun setupViewPager(viewPager: ViewPager) {
-        viewPager.adapter = TransactionPagerAdapter(this, supportFragmentManager)
+        pagerAdapter = TransactionPagerAdapter(this, supportFragmentManager)
+        viewPager.adapter = pagerAdapter
         viewPager.addOnPageChangeListener(
             object : ViewPager.SimpleOnPageChangeListener() {
                 override fun onPageSelected(position: Int) {
@@ -210,7 +227,7 @@ internal class TransactionActivity : BaseChuckerActivity() {
                 }
             },
         )
-        viewPager.currentItem = selectedTabPosition
+        viewPager.currentItem = selectedTabPosition.coerceAtMost(pagerAdapter.count - 1)
     }
 
     companion object {
