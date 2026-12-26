@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.annotation.VisibleForTesting
 import com.chuckerteam.chucker.internal.data.entity.HttpTransaction
 import com.chuckerteam.chucker.internal.support.CacheDirectoryProvider
+import com.chuckerteam.chucker.internal.support.DEFAULT_MAX_SSE_EVENTS
 import com.chuckerteam.chucker.internal.support.PlainTextDecoder
 import com.chuckerteam.chucker.internal.support.RequestProcessor
 import com.chuckerteam.chucker.internal.support.ResponseProcessor
@@ -54,6 +55,7 @@ public class ChuckerInterceptor private constructor(
             headersToRedact,
             builder.alwaysReadResponseBody,
             decoders,
+            builder.maxSseEvents,
         )
 
     private val skipPaths = builder.skipPaths.toSet()
@@ -82,10 +84,8 @@ public class ChuckerInterceptor private constructor(
         // Skip evaluation of domain if the path is already skipped
         val shouldSkipDomain =
             shouldSkipPath || skipDomains.contains(host) || skipDomainRegex.any { it.matches(host) }
-        val shouldProcessTheRequest = !(shouldSkipPath || shouldSkipDomain)
-
-        if (shouldProcessTheRequest) {
-            requestProcessor.process(request, transaction)
+        if (shouldSkipPath || shouldSkipDomain || !requestProcessor.process(request, transaction)) {
+            return chain.proceed(request)
         }
         val response =
             try {
@@ -95,18 +95,14 @@ public class ChuckerInterceptor private constructor(
                 collector.onResponseReceived(transaction)
                 throw e
             }
-        return if (shouldProcessTheRequest) {
-            transaction.hostIp =
-                chain
-                    .connection()
-                    ?.route()
-                    ?.socketAddress
-                    ?.address
-                    ?.hostAddress
-            responseProcessor.process(response, transaction)
-        } else {
-            response
-        }
+        transaction.hostIp =
+            chain
+                .connection()
+                ?.route()
+                ?.socketAddress
+                ?.address
+                ?.hostAddress
+        return responseProcessor.process(response, transaction)
     }
 
     /**
@@ -120,6 +116,7 @@ public class ChuckerInterceptor private constructor(
     ) {
         internal var collector: ChuckerCollector? = null
         internal var maxContentLength = MAX_CONTENT_LENGTH
+        internal var maxSseEvents = DEFAULT_MAX_SSE_EVENTS
         internal var cacheDirectoryProvider: CacheDirectoryProvider? = null
         internal var alwaysReadResponseBody = false
         internal var headersToRedact = emptySet<String>()
@@ -146,6 +143,18 @@ public class ChuckerInterceptor private constructor(
         public fun maxContentLength(length: Long): Builder =
             apply {
                 this.maxContentLength = length
+            }
+
+        /**
+         * Keeps the latest [count] events per SSE stream (default 500). The total count continues
+         * to include older events. Larger windows can increase memory and disk usage.
+         *
+         * @throws IllegalArgumentException if [count] is not positive.
+         */
+        public fun maxSseEvents(count: Int): Builder =
+            apply {
+                require(count > 0) { "maxSseEvents must be positive" }
+                maxSseEvents = count
             }
 
         /**
