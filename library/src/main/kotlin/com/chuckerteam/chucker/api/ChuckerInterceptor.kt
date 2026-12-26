@@ -82,10 +82,8 @@ public class ChuckerInterceptor private constructor(
         // Skip evaluation of domain if the path is already skipped
         val shouldSkipDomain =
             shouldSkipPath || skipDomains.contains(host) || skipDomainRegex.any { it.matches(host) }
-        val shouldProcessTheRequest = !(shouldSkipPath || shouldSkipDomain)
-
-        if (shouldProcessTheRequest) {
-            requestProcessor.process(request, transaction)
+        if (shouldSkipPath || shouldSkipDomain || !requestProcessor.process(request, transaction)) {
+            return chain.proceed(request)
         }
         val response =
             try {
@@ -95,18 +93,14 @@ public class ChuckerInterceptor private constructor(
                 collector.onResponseReceived(transaction)
                 throw e
             }
-        return if (shouldProcessTheRequest) {
-            transaction.hostIp =
-                chain
-                    .connection()
-                    ?.route()
-                    ?.socketAddress
-                    ?.address
-                    ?.hostAddress
-            responseProcessor.process(response, transaction)
-        } else {
-            response
-        }
+        transaction.hostIp =
+            chain
+                .connection()
+                ?.route()
+                ?.socketAddress
+                ?.address
+                ?.hostAddress
+        return responseProcessor.process(response, transaction)
     }
 
     /**

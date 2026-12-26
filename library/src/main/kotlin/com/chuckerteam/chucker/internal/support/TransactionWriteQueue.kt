@@ -11,9 +11,9 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 /**
- * Serializes writes in enqueue order, except that pending maintenance and snapshots of the same
- * stream coalesce in place. After insertion a request follows either the HTTP update path or
- * the SSE path, so a full HTTP update cannot overwrite a coalesced snapshot of the same request.
+ * Serializes writes in enqueue order. A response can fold into its pending insert. Maintenance
+ * and snapshots of the same stream also coalesce in place. A request takes either the HTTP
+ * update path or the SSE path, so a full HTTP update cannot overwrite a coalesced snapshot.
  *
  * At most [maxPendingOps] writes wait behind the active write. This bounds the operation count,
  * not payload bytes. HTTP writes and final SSE snapshots can displace maintenance and live SSE

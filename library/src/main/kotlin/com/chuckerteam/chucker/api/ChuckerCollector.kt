@@ -55,20 +55,20 @@ public class ChuckerCollector
         }
 
         /**
-         * Call this method when you send an HTTP request.
+         * Returns false when the queue cannot accept this request. Skip capturing its response in that case.
          * @param transaction The HTTP transaction sent
          */
-        internal fun onRequestSent(transaction: HttpTransaction) {
-            writeQueue.enqueueInsert(transaction) { inserted ->
-                if (showNotification) {
-                    scope.launch {
-                        notificationHelper.show(inserted)
+        internal fun onRequestSent(transaction: HttpTransaction): Boolean {
+            val accepted =
+                writeQueue.enqueueInsert(transaction) { inserted ->
+                    if (showNotification) {
+                        scope.launch {
+                            notificationHelper.show(inserted)
+                        }
                     }
                 }
-            }
-            writeQueue.enqueueMaintenance {
-                retentionManager.doMaintenance()
-            }
+            if (accepted) writeQueue.enqueueMaintenance { retentionManager.doMaintenance() }
+            return accepted
         }
 
         /**
