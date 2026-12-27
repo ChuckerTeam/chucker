@@ -148,6 +148,105 @@ internal class TransactionWriteQueueTest {
         }
 
     @Test
+    fun `the active insert shares the byte budget until it finishes`() =
+        runTest {
+            val gate = CompletableDeferred<Unit>()
+            val repo = FakeWriteRepository(insertGate = gate)
+            val first = HttpTransaction().apply { requestBody = "payload" }
+            val second = HttpTransaction()
+            val budget = first.estimatedWriteBytes() + second.estimatedWriteBytes()
+            val dispatcher = StandardTestDispatcher(testScheduler)
+            val queue = TransactionWriteQueue(this, dispatcher, { repo }, maxPayloadBytes = budget)
+            assertThat(queue.enqueueInsert(first)).isTrue()
+            testScheduler.runCurrent()
+
+            val tooLarge = HttpTransaction().apply { responseImageData = byteArrayOf(1) }
+            assertThat(queue.enqueueInsert(tooLarge)).isFalse()
+            assertThat(queue.enqueueInsert(second)).isTrue()
+            gate.complete(Unit)
+            testScheduler.advanceUntilIdle()
+            assertThat(queue.enqueueInsert(tooLarge)).isTrue()
+            testScheduler.advanceUntilIdle()
+            assertThat(repo.storedTx).hasSize(3)
+        }
+
+    @Test
+    fun `folded responses pay for growth and an oversized response cannot mutate the queued request`() =
+        runTest {
+            val repo = FakeWriteRepository()
+            val request = HttpTransaction()
+            val budget = request.estimatedWriteBytes() * 2
+            val dispatcher = StandardTestDispatcher(testScheduler)
+            val queue = TransactionWriteQueue(this, dispatcher, { repo }, maxPayloadBytes = budget)
+            queue.enqueueInsert(request)
+            request.responseBody = "x".repeat(512)
+            queue.enqueueUpdate(request)
+            assertThat(queue.enqueueInsert(HttpTransaction())).isFalse()
+            testScheduler.advanceUntilIdle()
+            assertThat(repo.storedTx[request.id]?.responseBody).isEqualTo(request.responseBody)
+
+            val other = HttpTransaction()
+            queue.enqueueInsert(other)
+            other.responseImageData = ByteArray(budget.toInt())
+            queue.enqueueUpdate(other)
+            assertThat(queue.enqueueInsert(HttpTransaction())).isTrue()
+            testScheduler.advanceUntilIdle()
+            assertThat(repo.storedTx[other.id]?.responseImageData).isNull()
+        }
+
+    @Test
+    fun `coalesced SSE batches share space with HTTP and trim the oldest events as the snapshot grows`() =
+        runTest {
+            val repo = FakeWriteRepository()
+            val stream = HttpTransaction()
+            repo.insertTransaction(stream)
+            val http = HttpTransaction().apply { requestHeaders = "headers" }
+            val budget = http.estimatedWriteBytes() + stream.estimatedWriteBytes() + 2 * event(0).estimatedBytes()
+            val dispatcher = StandardTestDispatcher(testScheduler)
+            val queue = TransactionWriteQueue(this, dispatcher, { repo }, maxPayloadBytes = budget)
+            queue.enqueueInsert(http)
+            queue.enqueueSseUpdate(stream, stream.copyForUpdate(), listOf(event(0), event(1)))
+            assertThat(stream.sseEventsTruncated).isFalse()
+            queue.enqueueSseUpdate(stream, stream.copyForUpdate(), listOf(event(2)))
+            assertThat(stream.sseEventsTruncated).isTrue()
+            val closed =
+                stream.copyForUpdate().apply {
+                    sseStreamClosed = true
+                    responseBody = "end"
+                }
+            queue.enqueueSseUpdate(stream, closed, emptyList())
+            testScheduler.advanceUntilIdle()
+
+            assertThat(repo.storedEvents[stream.id]?.map { it.sequenceNumber }).containsExactly(2)
+            assertThat(repo.storedTx[stream.id]?.sseStreamClosed).isTrue()
+            assertThat(repo.storedTx[stream.id]?.sseEventsTruncated).isTrue()
+        }
+
+    @Test
+    fun `byte pressure can evict multiple live batches but an impossible insert evicts none`() =
+        runTest {
+            val repo = FakeWriteRepository()
+            val streams = List(2) { HttpTransaction() }
+            val budget = 2 * (streams.first().estimatedWriteBytes() + event(0).estimatedBytes())
+            val dispatcher = StandardTestDispatcher(testScheduler)
+            val queue = TransactionWriteQueue(this, dispatcher, { repo }, maxPayloadBytes = budget)
+            for (stream in streams) {
+                repo.insertTransaction(stream)
+                queue.enqueueSseUpdate(stream, stream.copyForUpdate(), listOf(event(0)))
+            }
+            val large = HttpTransaction().apply { requestBody = "x".repeat(budget.toInt()) }
+            assertThat(queue.enqueueInsert(large)).isFalse()
+            assertThat(streams.any { it.sseEventsTruncated }).isFalse()
+
+            large.requestBody = "x".repeat(512)
+            assertThat(queue.enqueueInsert(large)).isTrue()
+            testScheduler.advanceUntilIdle()
+            assertThat(streams.all { it.sseEventsTruncated }).isTrue()
+            assertThat(repo.storedEvents).isEmpty()
+            assertThat(large.id).isGreaterThan(0L)
+        }
+
+    @Test
     fun `a failed write preserves the order of pending and future writes`() =
         runTest {
             for (failure in listOf(IllegalStateException(), CancellationException(), AssertionError())) {

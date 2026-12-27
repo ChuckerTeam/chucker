@@ -77,10 +77,10 @@ public class ChuckerCollector
          * @param transaction The sent HTTP transaction completed with the response
          */
         internal fun onResponseReceived(transaction: HttpTransaction) {
-            writeQueue.enqueueUpdate(transaction) { updated ->
+            writeQueue.enqueueUpdate(transaction) { snapshot, updated ->
                 if (showNotification && updated > 0) {
                     scope.launch {
-                        notificationHelper.show(transaction)
+                        notificationHelper.show(snapshot)
                     }
                 }
             }
