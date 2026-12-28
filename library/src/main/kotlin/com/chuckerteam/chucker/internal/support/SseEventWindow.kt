@@ -2,19 +2,8 @@ package com.chuckerteam.chucker.internal.support
 
 import com.chuckerteam.chucker.internal.data.entity.SseEvent
 
-/** Appends an event and returns whether the oldest event was evicted. */
-internal fun ArrayDeque<SseEvent>.addLatest(
-    event: SseEvent,
-    limit: Int,
-): Boolean {
-    val full = size == limit
-    if (full) removeFirst()
-    addLast(event)
-    return full
-}
-
 /** Only touched under the queue lock until the worker takes ownership of the batch. */
-internal class PendingSseEvents {
+internal class SseEventWindow {
     val events = ArrayDeque<SseEvent>()
     var bytes = 0L
         private set
@@ -24,19 +13,46 @@ internal class PendingSseEvents {
     /** Returns true for byte pressure. Normal rolling-window eviction only sets [truncated]. */
     fun append(
         incoming: List<SseEvent>,
-        limit: Int,
+        firstSequence: Int,
         availableBytes: Long,
     ): Boolean {
-        // Even a close with no new events may carry a larger transaction snapshot.
-        var overBudget = trimTo(availableBytes)
+        while (events.isNotEmpty() && events.first().sequenceNumber < firstSequence) {
+            bytes -= events.removeFirst().estimatedBytes()
+            truncated = true
+        }
+        // A larger snapshot on close can make an already queued event too large on its own.
+        var overBudget = bytes > availableBytes
+        if (overBudget) {
+            discardOversized(availableBytes)
+            trimTo(availableBytes)
+        }
         for (event in incoming) {
-            if (events.size == limit) bytes -= events.first().estimatedBytes()
-            if (events.addLatest(event, limit)) truncated = true
-            bytes += event.estimatedBytes()
-            if (trimTo(availableBytes)) overBudget = true
+            val eventBytes = event.estimatedBytes()
+            if (event.sequenceNumber < firstSequence) {
+                truncated = true
+            } else if (eventBytes > availableBytes) {
+                // Evicting older events cannot make this event fit.
+                overBudget = true
+            } else {
+                events.addLast(event)
+                bytes += eventBytes
+                if (trimTo(availableBytes)) overBudget = true
+            }
         }
         if (overBudget) truncated = true
         return overBudget
+    }
+
+    private fun discardOversized(availableBytes: Long) {
+        repeat(events.size) {
+            val event = events.removeFirst()
+            val size = event.estimatedBytes()
+            if (size > availableBytes) {
+                bytes -= size
+            } else {
+                events.addLast(event)
+            }
+        }
     }
 
     private fun trimTo(availableBytes: Long): Boolean {

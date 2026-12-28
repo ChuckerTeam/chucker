@@ -81,7 +81,7 @@ internal class TransactionWriteQueue(
                     maxSseEvents,
                     showNotification || existing?.showNotification == true,
                     onUpdated,
-                    existing?.batch ?: PendingSseEvents(),
+                    existing?.batch ?: SseEventWindow(),
                 )
             if (liveTransaction.sseEventsTruncated || existing?.snapshot?.sseEventsTruncated == true) {
                 snapshot.sseEventsTruncated = true
@@ -137,7 +137,9 @@ internal class TransactionWriteQueue(
         }
         if (op is WriteOp.SseUpdate) {
             // Only mutate the shared batch once the replacement snapshot has been admitted.
-            val lost = op.batch.append(events, op.maxSseEvents, free - op.baseBytes)
+            // Match Room's cutoff even when skipped events leave gaps in the pending batch.
+            val firstSequence = op.snapshot.sseEventCount - op.maxSseEvents
+            val lost = op.batch.append(events, firstSequence, free - op.baseBytes)
             if (op.batch.truncated) op.markTruncated()
             if (lost) droppedWrites++
         }
@@ -287,7 +289,7 @@ internal class TransactionWriteQueue(
             val maxSseEvents: Int,
             val showNotification: Boolean,
             val onUpdated: (HttpTransaction, Int, Boolean) -> Unit,
-            val batch: PendingSseEvents,
+            val batch: SseEventWindow,
         ) : WriteOp(snapshot.estimatedWriteBytes()) {
             override val bytes: Long get() = baseBytes + batch.bytes
 

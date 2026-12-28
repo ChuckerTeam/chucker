@@ -128,8 +128,9 @@ estimated 8 MiB payload budget. Chucker counts strings, byte arrays and SSE even
 for object overhead. This estimate covers the write queue only. It is recalculated when writes merge.
 
 HTTP writes and stream closures take priority over cleanup and intermediate SSE updates. Chucker
-keeps the newest SSE events that fit alongside the transaction snapshot. If the snapshot cannot fit
-even after lower-priority work is removed, the incoming write is dropped. OkHttp threads do not wait
+keeps the newest SSE events that fit alongside the transaction snapshot. An event that cannot fit
+on its own is skipped but still counts toward the stream's rolling window. If the snapshot cannot
+fit even after lower-priority work is removed, the incoming write is dropped. OkHttp threads do not wait
 for the database to catch up. Chucker reports capture loss in Logcat. History may omit requests or
 events, show incomplete responses, or show a closed stream as live.
 

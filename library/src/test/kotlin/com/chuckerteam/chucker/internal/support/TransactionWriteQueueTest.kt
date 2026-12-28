@@ -18,6 +18,8 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.CsvSource
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @ExtendWith(NoLoggerRule::class)
@@ -134,15 +136,19 @@ internal class TransactionWriteQueueTest {
                 val queue = TransactionWriteQueue(this, StandardTestDispatcher(testScheduler), { repo })
                 val stream = HttpTransaction()
                 queue.enqueueInsert(stream)
+                stream.sseEventCount = firstBatchSize
                 queue.enqueueSseUpdate(stream, stream.copyForUpdate(), List(firstBatchSize, ::event), maxSseEvents = 3)
                 assertThat(stream.sseEventsTruncated).isEqualTo(firstBatchSize > 3)
-                queue.enqueueSseUpdate(stream, stream.copyForUpdate(), listOf(event(4), event(5)), maxSseEvents = 3)
+                val next = listOf(event(firstBatchSize), event(firstBatchSize + 1))
+                stream.sseEventCount += next.size
+                queue.enqueueSseUpdate(stream, stream.copyForUpdate(), next, maxSseEvents = 3)
+                stream.sseStreamClosed = true
                 queue.enqueueSseUpdate(stream, stream.copyForUpdate(), emptyList(), maxSseEvents = 3)
                 testScheduler.advanceUntilIdle()
                 assertThat(stream.sseEventsTruncated).isTrue()
                 assertThat(repo.storedTx[stream.id]?.sseEventsTruncated).isTrue()
                 assertThat(repo.storedEvents[stream.id]?.map { it.sequenceNumber })
-                    .containsExactly(firstBatchSize - 1, 4, 5)
+                    .containsExactly(firstBatchSize - 1, firstBatchSize, firstBatchSize + 1)
                     .inOrder()
             }
         }
@@ -194,31 +200,63 @@ internal class TransactionWriteQueueTest {
             assertThat(repo.storedTx[other.id]?.responseImageData).isNull()
         }
 
+    @ParameterizedTest
+    @CsvSource("3, 2", "512, 1")
+    fun `a larger close snapshot keeps the newest pending event that still fits`(
+        lastDataLength: Int,
+        expectedSequence: Int,
+    ) = runTest {
+        val repo = FakeWriteRepository()
+        val stream = HttpTransaction()
+        repo.insertTransaction(stream)
+        val http = HttpTransaction().apply { requestHeaders = "headers" }
+        val last = event(2).copy(data = "x".repeat(lastDataLength))
+        val eventBudget = event(1).estimatedBytes() + last.estimatedBytes()
+        val budget = http.estimatedWriteBytes() + stream.estimatedWriteBytes() + eventBudget
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        val queue = TransactionWriteQueue(this, dispatcher, { repo }, maxPayloadBytes = budget)
+        queue.enqueueInsert(http)
+        stream.sseEventCount = 2
+        queue.enqueueSseUpdate(stream, stream.copyForUpdate(), listOf(event(0), event(1)))
+        assertThat(stream.sseEventsTruncated).isFalse()
+        stream.sseEventCount++
+        queue.enqueueSseUpdate(stream, stream.copyForUpdate(), listOf(last))
+        assertThat(stream.sseEventsTruncated).isTrue()
+        val closed =
+            stream.copyForUpdate().apply {
+                sseStreamClosed = true
+                responseBody = last.data
+            }
+        queue.enqueueSseUpdate(stream, closed, emptyList())
+        testScheduler.advanceUntilIdle()
+
+        assertThat(repo.storedEvents[stream.id]?.map { it.sequenceNumber }).containsExactly(expectedSequence)
+        assertThat(repo.storedTx[stream.id]?.sseStreamClosed).isTrue()
+        assertThat(repo.storedTx[stream.id]?.sseEventsTruncated).isTrue()
+    }
+
     @Test
-    fun `coalesced SSE batches share space with HTTP and trim the oldest events as the snapshot grows`() =
+    fun `oversized events leave room for eligible history and later events within the parsed window`() =
         runTest {
             val repo = FakeWriteRepository()
-            val stream = HttpTransaction()
+            val stream = HttpTransaction().apply { sseEventCount = 2 }
             repo.insertTransaction(stream)
-            val http = HttpTransaction().apply { requestHeaders = "headers" }
-            val budget = http.estimatedWriteBytes() + stream.estimatedWriteBytes() + 2 * event(0).estimatedBytes()
+            val budget = stream.estimatedWriteBytes() + 3 * event(0).estimatedBytes()
             val dispatcher = StandardTestDispatcher(testScheduler)
             val queue = TransactionWriteQueue(this, dispatcher, { repo }, maxPayloadBytes = budget)
-            queue.enqueueInsert(http)
-            queue.enqueueSseUpdate(stream, stream.copyForUpdate(), listOf(event(0), event(1)))
-            assertThat(stream.sseEventsTruncated).isFalse()
-            queue.enqueueSseUpdate(stream, stream.copyForUpdate(), listOf(event(2)))
+            queue.enqueueSseUpdate(stream, stream.copyForUpdate(), listOf(event(0), event(1)), maxSseEvents = 3)
+
+            val oversized = event(2).copy(data = "x".repeat(1024))
+            stream.sseEventCount = 3
+            queue.enqueueSseUpdate(stream, stream.copyForUpdate(), listOf(oversized), maxSseEvents = 3)
             assertThat(stream.sseEventsTruncated).isTrue()
-            val closed =
-                stream.copyForUpdate().apply {
-                    sseStreamClosed = true
-                    responseBody = "end"
-                }
-            queue.enqueueSseUpdate(stream, closed, emptyList())
+            stream.sseEventCount = 4
+            stream.sseStreamClosed = true
+            queue.enqueueSseUpdate(stream, stream.copyForUpdate(), listOf(event(3)), maxSseEvents = 3)
             testScheduler.advanceUntilIdle()
 
-            assertThat(repo.storedEvents[stream.id]?.map { it.sequenceNumber }).containsExactly(2)
-            assertThat(repo.storedTx[stream.id]?.sseStreamClosed).isTrue()
+            assertThat(repo.storedEvents[stream.id]?.map { it.sequenceNumber }).containsExactly(1, 3).inOrder()
+            assertThat(repo.storedTx[stream.id]?.sseEventCount).isEqualTo(4)
             assertThat(repo.storedTx[stream.id]?.sseEventsTruncated).isTrue()
         }
 
