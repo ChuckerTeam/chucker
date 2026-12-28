@@ -65,6 +65,25 @@ internal class SseEventDaoTest {
         }
 
     @Test
+    fun `rolling window prunes only older events of the updated stream`() =
+        runBlocking {
+            val first = createSseTransaction(100L)
+            val second = createSseTransaction(200L)
+            repository.insertTransaction(first)
+            repository.insertTransaction(second)
+            repository.updateTransactionAndInsertSseEvents(second, listOf(createEvent(second.id, 0)))
+            repeat(3) { batch ->
+                val events = List(2) { createEvent(first.id, batch * 2 + it) }
+                first.sseEventCount = events.last().sequenceNumber + 1
+                repository.updateTransactionAndInsertSseEvents(first, events, maxSseEvents = 3)
+            }
+            var observed: List<SseEvent>? = null
+            repository.getSseEvents(first.id).observeForever { observed = it }
+            assertThat(observed?.map { it.sequenceNumber }).containsExactly(3, 4, 5).inOrder()
+            assertThat(db.sseEventDao().countByTransactionId(second.id)).isEqualTo(1)
+        }
+
+    @Test
     fun `deleteAll cascades to sse events`() =
         runBlocking {
             val transaction = createSseTransaction(requestDate = 100L)

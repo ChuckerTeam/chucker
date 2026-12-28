@@ -20,10 +20,10 @@ internal class RequestProcessor(
     fun process(
         request: Request,
         transaction: HttpTransaction,
-    ) {
+    ): Boolean {
         processMetadata(request, transaction)
         processPayload(request, transaction)
-        collector.onRequestSent(transaction)
+        return collector.onRequestSent(transaction)
     }
 
     private fun processMetadata(
