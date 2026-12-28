@@ -1,0 +1,7 @@
+extends: plumber:default
+
+github:
+  controls:
+    # The release tags have no ruleset yet. Delete these lines once one protects them.
+    tagMustBeProtected:
+      enabled: false
