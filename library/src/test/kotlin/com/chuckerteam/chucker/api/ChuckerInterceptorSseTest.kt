@@ -1,8 +1,6 @@
 package com.chuckerteam.chucker.api
 
-import com.chuckerteam.chucker.internal.data.entity.SseEvent
 import com.chuckerteam.chucker.internal.support.DEFAULT_MAX_SSE_EVENTS
-import com.chuckerteam.chucker.internal.support.ResponseProcessor
 import com.chuckerteam.chucker.util.ChuckerInterceptorDelegate
 import com.chuckerteam.chucker.util.ClientFactory
 import com.chuckerteam.chucker.util.NoLoggerRule
@@ -15,14 +13,13 @@ import okhttp3.mockwebserver.MockWebServer
 import okhttp3.mockwebserver.SocketPolicy
 import okio.Buffer
 import okio.ByteString
-import okio.ForwardingSource
-import okio.buffer
 import org.junit.Rule
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.junit.jupiter.api.extension.ExtendWith
 import org.junit.jupiter.api.io.TempDir
 import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.CsvSource
 import org.junit.jupiter.params.provider.EnumSource
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -221,6 +218,46 @@ internal class ChuckerInterceptorSseTest {
         }
     }
 
+    @ParameterizedTest
+    @CsvSource(
+        "100, 3, false, 100",
+        "100, 3, true, 100",
+        "600, 3, true, 500",
+        // 16,249 characters plus the default type and overhead cost exactly 32 KiB per event.
+        "64, 16249, false, 64",
+        "65, 16249, true, 64",
+        "64, 16250, false, 63",
+    )
+    fun `gzip capture keeps the newest events within both limits even with a truncated trailer`(
+        count: Int,
+        dataLength: Int,
+        truncateTrailer: Boolean,
+        retained: Int,
+    ) {
+        val gzip = ByteArrayOutputStream()
+        val record = "data: ${"x".repeat(dataLength)}\n\n".toByteArray()
+        GZIPOutputStream(gzip).use { out -> repeat(count) { out.write(record) } }
+        server.enqueue(
+            MockResponse()
+                .addHeader("Content-Type", "text/event-stream")
+                .addHeader("Content-Encoding", "gzip")
+                .setBody(Buffer().write(gzip.toByteArray())),
+        )
+        // Limit only Chucker's copy. OkHttp should still receive a complete gzip stream.
+        val limit = if (truncateTrailer) gzip.size() - 1 else gzip.size()
+        val delegate =
+            ChuckerInterceptorDelegate(cacheDirectoryProvider = { tempDir }, maxContentLength = limit.toLong())
+        val body = executeCall(ClientFactory.NETWORK, delegate).readByteStringBody()
+        assertThat(body?.size).isEqualTo(record.size * count)
+
+        val tx = delegate.expectTransaction()
+        val events = delegate.sseEventsFor(tx.id)
+        assertThat(tx.isResponseBodyEncoded).isEqualTo(truncateTrailer)
+        assertThat(tx.sseEventCount).isEqualTo(count)
+        assertThat(tx.sseEventsTruncated).isEqualTo(retained < count)
+        assertThat(events.map { it.sequenceNumber }).containsExactlyElementsIn(count - retained until count).inOrder()
+    }
+
     @Test
     fun `compressed sse caps events cleanly and recovers from maxContentLength truncation`() {
         val cappedRaw = buildString { repeat(520) { append("data: b-$it\n\n") } }.toByteArray()
@@ -253,63 +290,6 @@ internal class ChuckerInterceptorSseTest {
         assertThat(limitedTx.isResponseBodyEncoded).isTrue()
         assertThat(limitedTx.error).isNull()
         assertThat(limitedTx.responsePayloadSize).isEqualTo(largeWire.size.toLong())
-    }
-
-    @Test
-    fun `compressed sse streaming preserves counts and truncation when decompression fails mid-stream`() {
-        fun parseWithOptionalFailure(
-            eventCount: Int,
-            failAtEof: Boolean,
-        ): Pair<ResponseProcessor.CompressedSseStats, List<SseEvent>> {
-            val payload = Buffer().writeUtf8((0 until eventCount).joinToString("") { "data: e-$it\n\n" })
-            val source =
-                if (failAtEof) {
-                    object : ForwardingSource(payload) {
-                        override fun read(
-                            sink: Buffer,
-                            byteCount: Long,
-                        ): Long =
-                            super.read(sink, byteCount).also {
-                                if (it == -1L) throw IOException("Truncated stream")
-                            }
-                    }.buffer()
-                } else {
-                    payload
-                }
-            val stats = ResponseProcessor.CompressedSseStats()
-            val captured = ArrayDeque<SseEvent>()
-            try {
-                ResponseProcessor.parseCompressedSseStream(
-                    source = source,
-                    maxContentLength = 64L,
-                    streamStartMillis = 0L,
-                    nowMillis = 10L,
-                    rawBuffer = Buffer(),
-                    capturedEvents = captured,
-                    stats = stats,
-                )
-            } catch (_: IOException) {
-                stats.decodeFailed = true
-            }
-            return stats to captured
-        }
-
-        val (okStats, okEvents) = parseWithOptionalFailure(100, failAtEof = false)
-        assertThat(okStats)
-            .isEqualTo(ResponseProcessor.CompressedSseStats(100, isTruncated = false, decodeFailed = false))
-        assertThat(okEvents).hasSize(100)
-
-        val (partialStats, partialEvents) = parseWithOptionalFailure(100, failAtEof = true)
-        assertThat(partialStats)
-            .isEqualTo(ResponseProcessor.CompressedSseStats(100, isTruncated = false, decodeFailed = true))
-        assertThat(partialEvents).hasSize(100)
-
-        val (cappedFailStats, cappedFailEvents) = parseWithOptionalFailure(600, failAtEof = true)
-        assertThat(cappedFailStats)
-            .isEqualTo(ResponseProcessor.CompressedSseStats(600, isTruncated = true, decodeFailed = true))
-        assertThat(cappedFailEvents).hasSize(DEFAULT_MAX_SSE_EVENTS)
-        assertThat(cappedFailEvents.first().sequenceNumber).isEqualTo(100)
-        assertThat(cappedFailEvents.last().sequenceNumber).isEqualTo(599)
     }
 
     @Test

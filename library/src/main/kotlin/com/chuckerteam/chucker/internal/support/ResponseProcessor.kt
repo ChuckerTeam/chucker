@@ -344,26 +344,25 @@ internal class ResponseProcessor(
         ) {
             val now = System.currentTimeMillis()
             val rawBuffer = Buffer()
-            val capturedEvents = ArrayDeque<SseEvent>()
-            val parseStats = parseCompressedSseFile(file, rawBuffer, capturedEvents, now)
+            val capture = parseCompressedSseFile(file, rawBuffer, now)
 
             if (rawBuffer.size > 0L) {
                 safeProcessPayload(response, rawBuffer, transaction)
             }
-            if (parseStats.decodeFailed) {
+            if (capture.decodeFailed) {
                 transaction.isResponseBodyEncoded = true
             }
             transaction.isSse = true
             transaction.sseStreamClosed = true
-            transaction.sseEventCount = parseStats.totalEventCount
-            transaction.sseEventsTruncated = parseStats.isTruncated
+            transaction.sseEventCount = capture.totalEventCount
+            transaction.sseEventsTruncated = capture.window.truncated
             transaction.responsePayloadSize = sourceByteCount
             transaction.tookMs = computeTookMs(transaction, now)
             collector.onSseEvents(
                 liveTransaction = transaction,
                 snapshot = transaction.copyForUpdate(),
                 maxSseEvents = maxSseEvents,
-                events = capturedEvents,
+                events = capture.window.events,
                 showNotification = true,
             )
         }
@@ -371,11 +370,10 @@ internal class ResponseProcessor(
         private fun parseCompressedSseFile(
             file: File?,
             rawBuffer: Buffer,
-            capturedEvents: ArrayDeque<SseEvent>,
             nowMillis: Long,
-        ): CompressedSseStats {
-            val stats = CompressedSseStats()
-            if (file == null) return stats
+        ): CompressedSseCapture {
+            val capture = CompressedSseCapture()
+            if (file == null) return capture
             val streamStartMillis = transaction.responseDate ?: nowMillis
             try {
                 file.source().uncompress(response.headers).buffer().use { source ->
@@ -385,16 +383,15 @@ internal class ResponseProcessor(
                         streamStartMillis = streamStartMillis,
                         nowMillis = nowMillis,
                         rawBuffer = rawBuffer,
-                        capturedEvents = capturedEvents,
                         maxSseEvents = maxSseEvents,
-                        stats = stats,
+                        capture = capture,
                     )
                 }
             } catch (e: java.io.IOException) {
                 Logger.warn("Failed to decompress compressed SSE payload completely", e)
-                stats.decodeFailed = true
+                capture.decodeFailed = true
             }
-            return stats
+            return capture
         }
 
         override fun onFailure(
@@ -415,27 +412,29 @@ internal class ResponseProcessor(
             }
     }
 
-    internal data class CompressedSseStats(
-        var totalEventCount: Int = 0,
-        var isTruncated: Boolean = false,
-        var decodeFailed: Boolean = false,
-    )
+    private class CompressedSseCapture {
+        val window = SseEventWindow()
+        var totalEventCount = 0
+        var decodeFailed = false
+    }
 
     internal companion object {
         const val MAX_BLOB_SIZE = 1_000_000L
         const val COMPRESSED_SSE_CHUNK_SIZE = 8_192
 
+        // The compressed input limit does not bound decoded events waiting for queue admission.
+        private const val MAX_COMPRESSED_SSE_EVENT_BYTES = 2L * 1024 * 1024
+
         const val CONTENT_TYPE_IMAGE = "image"
 
-        fun parseCompressedSseStream(
+        private fun parseCompressedSseStream(
             source: BufferedSource,
             maxContentLength: Long,
             streamStartMillis: Long,
             nowMillis: Long,
             rawBuffer: Buffer,
-            capturedEvents: ArrayDeque<SseEvent>,
-            stats: CompressedSseStats,
-            maxSseEvents: Int = DEFAULT_MAX_SSE_EVENTS,
+            capture: CompressedSseCapture,
+            maxSseEvents: Int,
         ) {
             val parser = SseParser(streamStartMillis)
             val chunk = ByteArray(COMPRESSED_SSE_CHUNK_SIZE)
@@ -446,11 +445,14 @@ internal class ResponseProcessor(
                 if (remainingRaw > 0L) {
                     rawBuffer.write(chunk, 0, minOf(remainingRaw, read.toLong()).toInt())
                 }
-                for (event in parser.feed(chunk, read, nowMillis)) {
-                    stats.totalEventCount++
-                    if (capturedEvents.addLatest(event, maxSseEvents)) {
-                        stats.isTruncated = true
-                    }
+                val events = parser.feed(chunk, read, nowMillis)
+                if (events.isNotEmpty()) {
+                    capture.totalEventCount += events.size
+                    capture.window.append(
+                        incoming = events,
+                        firstSequence = capture.totalEventCount - maxSseEvents,
+                        availableBytes = MAX_COMPRESSED_SSE_EVENT_BYTES,
+                    )
                 }
             }
         }

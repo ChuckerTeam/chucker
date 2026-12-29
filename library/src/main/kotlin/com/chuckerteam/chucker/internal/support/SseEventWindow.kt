@@ -15,7 +15,7 @@ internal fun ArrayDeque<SseEvent>.addLatest(
     return full
 }
 
-/** Only touched under the queue lock until the worker takes ownership of the batch. */
+/** Owned by one decoder or used under the queue lock until the worker takes the batch. */
 internal class SseEventWindow {
     val events = ArrayDeque<SseEvent>()
     var bytes = 0L
