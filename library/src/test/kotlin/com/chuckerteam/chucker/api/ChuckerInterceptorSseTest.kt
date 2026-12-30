@@ -1,5 +1,6 @@
 package com.chuckerteam.chucker.api
 
+import com.chuckerteam.chucker.internal.data.entity.SseEvent
 import com.chuckerteam.chucker.internal.support.DEFAULT_MAX_SSE_EVENTS
 import com.chuckerteam.chucker.util.ChuckerInterceptorDelegate
 import com.chuckerteam.chucker.util.ClientFactory
@@ -78,6 +79,7 @@ internal class ChuckerInterceptorSseTest {
         assertThat(finalTx.sseEventsTruncated).isFalse()
         assertThat(finalTx.responseBody).contains("Hello")
         assertThat(events).hasSize(3)
+        assertThat(events.all { it.hasTiming && it.receivedAtMillis > 0L }).isTrue()
         assertThat(events[0].eventType).isEqualTo("message")
         assertThat(events[0].eventId).isEqualTo("1")
         assertThat(events[0].data).isEqualTo("{\"delta\":\"Hello\"}")
@@ -214,6 +216,8 @@ internal class ChuckerInterceptorSseTest {
             assertThat(tx.sseEventCount).isEqualTo(1)
             assertThat(tx.responsePayloadSize).isEqualTo(wireBytes.size.toLong())
             assertThat(events).hasSize(1)
+            assertThat(events.single().receivedAtMillis).isEqualTo(SseEvent.TIMING_UNAVAILABLE)
+            assertThat(events.single().offsetMs).isEqualTo(SseEvent.TIMING_UNAVAILABLE)
             assertThat(events.first().data).isEqualTo(if (encoding == "gzip") "gzip-ok" else "brotli-ok")
         }
     }
@@ -255,6 +259,7 @@ internal class ChuckerInterceptorSseTest {
         assertThat(tx.isResponseBodyEncoded).isEqualTo(truncateTrailer)
         assertThat(tx.sseEventCount).isEqualTo(count)
         assertThat(tx.sseEventsTruncated).isEqualTo(retained < count)
+        assertThat(events.none { it.hasTiming }).isTrue()
         assertThat(events.map { it.sequenceNumber }).containsExactlyElementsIn(count - retained until count).inOrder()
     }
 

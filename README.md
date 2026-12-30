@@ -131,7 +131,8 @@ For example, with a limit of 100, after 350 events you can inspect events 251 th
 
 Plain streams update as the app reads them. Chucker never drains an open SSE stream to finish capturing it.
 The raw response preview still follows `maxContentLength`. If Chucker receives a compressed stream, it parses
-the captured bytes on close. When the compressed body exceeds that byte limit, the count and window cover only
+the captured bytes on close. Individual event arrival times are unavailable in that case.
+When the compressed body exceeds that byte limit, the count and window cover only
 the events Chucker could decode from the captured portion. While decoding, Chucker keeps up to an estimated
 2 MiB of events per compressed stream before queuing them. Older events can drop out of this window even
 below the configured event count. The total still includes every parsed event.

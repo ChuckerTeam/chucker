@@ -344,7 +344,7 @@ internal class ResponseProcessor(
         ) {
             val now = System.currentTimeMillis()
             val rawBuffer = Buffer()
-            val capture = parseCompressedSseFile(file, rawBuffer, now)
+            val capture = parseCompressedSseFile(file, rawBuffer)
 
             if (rawBuffer.size > 0L) {
                 safeProcessPayload(response, rawBuffer, transaction)
@@ -370,18 +370,14 @@ internal class ResponseProcessor(
         private fun parseCompressedSseFile(
             file: File?,
             rawBuffer: Buffer,
-            nowMillis: Long,
         ): CompressedSseCapture {
             val capture = CompressedSseCapture()
             if (file == null) return capture
-            val streamStartMillis = transaction.responseDate ?: nowMillis
             try {
                 file.source().uncompress(response.headers).buffer().use { source ->
                     parseCompressedSseStream(
                         source = source,
                         maxContentLength = maxContentLength,
-                        streamStartMillis = streamStartMillis,
-                        nowMillis = nowMillis,
                         rawBuffer = rawBuffer,
                         maxSseEvents = maxSseEvents,
                         capture = capture,
@@ -430,13 +426,12 @@ internal class ResponseProcessor(
         private fun parseCompressedSseStream(
             source: BufferedSource,
             maxContentLength: Long,
-            streamStartMillis: Long,
-            nowMillis: Long,
             rawBuffer: Buffer,
             capture: CompressedSseCapture,
             maxSseEvents: Int,
         ) {
-            val parser = SseParser(streamStartMillis)
+            // Decoding on close cannot recover individual arrival times.
+            val parser = SseParser(streamStartMillis = SseEvent.TIMING_UNAVAILABLE)
             val chunk = ByteArray(COMPRESSED_SSE_CHUNK_SIZE)
             while (true) {
                 val read = source.read(chunk)
@@ -445,7 +440,7 @@ internal class ResponseProcessor(
                 if (remainingRaw > 0L) {
                     rawBuffer.write(chunk, 0, minOf(remainingRaw, read.toLong()).toInt())
                 }
-                val events = parser.feed(chunk, read, nowMillis)
+                val events = parser.feed(chunk, read, receivedAtMillis = SseEvent.TIMING_UNAVAILABLE)
                 if (events.isNotEmpty()) {
                     capture.totalEventCount += events.size
                     capture.window.append(

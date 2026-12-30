@@ -226,7 +226,12 @@ internal class SseParser(
                 data = payload,
                 retryMs = lastRetryMs,
                 receivedAtMillis = receivedAtMillis,
-                offsetMs = (receivedAtMillis - streamStartMillis).coerceAtLeast(0L),
+                offsetMs =
+                    if (receivedAtMillis == SseEvent.TIMING_UNAVAILABLE) {
+                        SseEvent.TIMING_UNAVAILABLE
+                    } else {
+                        (receivedAtMillis - streamStartMillis).coerceAtLeast(0L)
+                    },
             )
         resetEventState()
         return event

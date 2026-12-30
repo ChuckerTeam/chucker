@@ -41,4 +41,12 @@ internal data class SseEvent(
     val receivedAtMillis: Long,
     @ColumnInfo(name = "offsetMs")
     val offsetMs: Long,
-)
+) {
+    val hasTiming: Boolean
+        get() = offsetMs != TIMING_UNAVAILABLE
+
+    companion object {
+        /** Used for both timing fields when the arrival time was not observed. */
+        const val TIMING_UNAVAILABLE = -1L
+    }
+}
