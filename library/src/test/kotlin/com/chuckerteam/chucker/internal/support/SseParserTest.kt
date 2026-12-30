@@ -23,6 +23,18 @@ internal class SseParserTest {
     }
 
     @Test
+    fun `zero offset remains available even if the clock moves backwards`() {
+        val parser = SseParser(streamStartMillis = 1000L)
+        val raw = "data: test\n\n".toByteArray()
+        for (time in listOf(1000L, 999L)) {
+            val event = parser.feed(raw, raw.size, receivedAtMillis = time).single()
+            assertThat(event.hasTiming).isTrue()
+            assertThat(event.receivedAtMillis).isEqualTo(time)
+            assertThat(event.offsetMs).isEqualTo(0L)
+        }
+    }
+
+    @Test
     fun `parses multi-line data and custom event id retry`() {
         val parser = SseParser(streamStartMillis = 500L)
         val raw =

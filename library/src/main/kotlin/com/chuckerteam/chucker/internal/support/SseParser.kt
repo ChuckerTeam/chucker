@@ -226,7 +226,12 @@ internal class SseParser(
                 data = payload,
                 retryMs = lastRetryMs,
                 receivedAtMillis = receivedAtMillis,
-                offsetMs = (receivedAtMillis - streamStartMillis).coerceAtLeast(0L),
+                offsetMs =
+                    if (receivedAtMillis == SseEvent.TIMING_UNAVAILABLE) {
+                        SseEvent.TIMING_UNAVAILABLE
+                    } else {
+                        (receivedAtMillis - streamStartMillis).coerceAtLeast(0L)
+                    },
             )
         resetEventState()
         return event
@@ -240,7 +245,6 @@ internal class SseParser(
     }
 
     companion object {
-        const val MAX_SSE_EVENTS = 500
         const val MAX_EVENT_DATA_LENGTH = 32_768
         const val MAX_LINE_LENGTH = MAX_EVENT_DATA_LENGTH + 32
         const val MAX_EVENT_TYPE_LENGTH = 1_024

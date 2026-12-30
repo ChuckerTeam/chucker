@@ -52,7 +52,10 @@ internal class SseEventDaoTest {
                 listOf(
                     createEvent(transactionId = transaction.id, sequenceNumber = 2, data = "second"),
                     createEvent(transactionId = transaction.id, sequenceNumber = 0, data = "first"),
-                    createEvent(transactionId = transaction.id, sequenceNumber = 1, data = "middle"),
+                    createEvent(transactionId = transaction.id, sequenceNumber = 1, data = "middle").copy(
+                        receivedAtMillis = SseEvent.TIMING_UNAVAILABLE,
+                        offsetMs = SseEvent.TIMING_UNAVAILABLE,
+                    ),
                 )
             repository.updateTransactionAndInsertSseEvents(transaction, events)
 
@@ -62,6 +65,8 @@ internal class SseEventDaoTest {
             assertThat(observed).hasSize(3)
             assertThat(observed?.map { it.sequenceNumber }).containsExactly(0, 1, 2).inOrder()
             assertThat(observed?.map { it.data }).containsExactly("first", "middle", "second").inOrder()
+            assertThat(observed?.map { it.hasTiming }).containsExactly(true, false, true).inOrder()
+            assertThat(observed?.get(1)?.receivedAtMillis).isEqualTo(SseEvent.TIMING_UNAVAILABLE)
         }
 
     @Test

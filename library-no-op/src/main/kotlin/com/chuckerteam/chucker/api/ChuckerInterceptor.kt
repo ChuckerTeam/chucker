@@ -28,12 +28,15 @@ public class ChuckerInterceptor private constructor(
     /**
      * No-op implementation.
      */
+    @Suppress("TooManyFunctions")
     public class Builder(
         private val context: Context,
     ) {
         public fun collector(collector: ChuckerCollector): Builder = this
 
         public fun maxContentLength(length: Long): Builder = this
+
+        public fun maxSseEvents(count: Int): Builder = this
 
         public fun redactHeaders(headerNames: Iterable<String>): Builder = this
 
