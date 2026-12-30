@@ -63,7 +63,13 @@ internal class TransactionEventsUiTest {
 
         val withId = sampleEvent(sequence = 0, type = "message", id = "42", data = "payload-1", offsetMs = 140L)
         val withoutId = sampleEvent(sequence = 1, type = "done", id = null, data = "[DONE]", offsetMs = 380L)
-        adapter.submitList(listOf(withId, withoutId))
+        val untimed =
+            withoutId.copy(
+                receivedAtMillis = SseEvent.TIMING_UNAVAILABLE,
+                offsetMs = SseEvent.TIMING_UNAVAILABLE,
+            )
+        val zero = sampleEvent(sequence = 2, type = "message", id = null, data = "first", offsetMs = 0L)
+        adapter.submitList(listOf(withId, untimed, zero))
 
         val holder0 = adapter.onCreateViewHolder(parent, 0)
         adapter.onBindViewHolder(holder0, 0)
@@ -81,10 +87,18 @@ internal class TransactionEventsUiTest {
         itemView0.performClick()
         assertThat(clicked).isEqualTo(withId)
 
-        val holder1 = adapter.onCreateViewHolder(parent, 0)
-        adapter.onBindViewHolder(holder1, 1)
-        assertThat(holder1.itemView.findViewById<android.widget.TextView>(R.id.eventId).visibility)
-            .isEqualTo(View.GONE)
+        // Reuse the same holder across streams in both directions.
+        val offset = itemView0.findViewById<android.widget.TextView>(R.id.eventOffset)
+        adapter.onBindViewHolder(holder0, 1)
+        assertThat(offset.visibility).isEqualTo(View.GONE)
+        assertThat(offset.text.toString()).isEmpty()
+        assertThat(idView0.visibility).isEqualTo(View.GONE)
+        itemView0.performClick()
+        assertThat(clicked).isEqualTo(untimed)
+
+        adapter.onBindViewHolder(holder0, 2)
+        assertThat(offset.visibility).isEqualTo(View.VISIBLE)
+        assertThat(offset.text.toString()).isEqualTo("+0 ms")
     }
 
     private fun sampleEvent(

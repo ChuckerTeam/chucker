@@ -47,7 +47,9 @@ internal class TransactionEventsAdapter(
         fun bind(event: SseEvent) {
             currentEvent = event
             val resources = binding.root.resources
-            binding.eventOffset.text = resources.getString(R.string.chucker_sse_event_offset, event.offsetMs)
+            binding.eventOffset.isVisible = event.hasTiming
+            binding.eventOffset.text =
+                if (event.hasTiming) resources.getString(R.string.chucker_sse_event_offset, event.offsetMs) else null
             binding.eventType.text = resources.getString(R.string.chucker_sse_event_type, event.eventType)
 
             val hasEventId = !event.eventId.isNullOrEmpty()
