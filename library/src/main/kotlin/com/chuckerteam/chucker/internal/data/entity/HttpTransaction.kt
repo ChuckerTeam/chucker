@@ -155,8 +155,9 @@ internal class HttpTransaction(
             }
         }
 
+    /** Whether the call went over HTTPS, to the target of its Map Remote rule if it was mapped. */
     val isSsl: Boolean
-        get() = (mappedUrl?.substringBefore(':') ?: scheme).equals("https", ignoreCase = true)
+        get() = mappedUrl?.startsWith("https://", ignoreCase = true) ?: scheme.equals("https", ignoreCase = true)
 
     val responseImageBitmap: Bitmap?
         get() {

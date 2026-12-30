@@ -14,4 +14,14 @@ internal class HttpTransactionTest {
         assertThat(copy.mappedUrl).isEqualTo("https://mock.example.com/")
         assertThat(copy.encodedUrl).isEqualTo(transaction.encodedUrl)
     }
+
+    @Test
+    fun `SSL follows the scheme of the mapped target`() {
+        val https = createRequest() // https://www.example.com/
+        val http = createRequest().apply { scheme = "http" }
+
+        assertThat(https.apply { mappedUrl = "http://mock.example.com/" }.isSsl).isFalse()
+        assertThat(http.apply { mappedUrl = "HTTPS://mock.example.com/" }.isSsl).isTrue()
+        assertThat(createRequest().isSsl).isTrue()
+    }
 }

@@ -31,7 +31,9 @@ internal data class HttpTransactionTuple(
     @ColumnInfo(name = "sseEventsTruncated") var sseEventsTruncated: Boolean = false,
     @ColumnInfo(name = "mappedUrl") var mappedUrl: String? = null,
 ) {
-    val isSsl: Boolean get() = (mappedUrl?.substringBefore(':') ?: scheme).equals("https", ignoreCase = true)
+    /** Whether the call went over HTTPS, to the target of its Map Remote rule if it was mapped. */
+    val isSsl: Boolean
+        get() = mappedUrl?.startsWith("https://", ignoreCase = true) ?: scheme.equals("https", ignoreCase = true)
 
     val status: HttpTransaction.Status
         get() =

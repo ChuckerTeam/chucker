@@ -8,6 +8,7 @@ import android.view.View
 import android.widget.TextView
 import androidx.appcompat.view.menu.MenuItemImpl
 import androidx.appcompat.widget.Toolbar
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.MutableLiveData
 import androidx.test.core.app.ApplicationProvider
 import androidx.viewpager.widget.ViewPager
@@ -122,5 +123,14 @@ internal class TransactionOverviewMapRemoteTest {
 
         assertThat(activity.mappedRow().visibility).isEqualTo(View.VISIBLE)
         assertThat(activity.mappedRow().text.toString()).isEqualTo("https://mock.example.com/")
+    }
+
+    @Test
+    fun `row is highlighted so that a mapped call stands out`() {
+        val activity = launchWith(createRequest().apply { mappedUrl = "https://mock.example.com/" })
+
+        val highlight = ContextCompat.getColor(activity, R.color.chucker_color_error)
+        assertThat(activity.findViewById<TextView>(R.id.mappedUrlLabel).currentTextColor).isEqualTo(highlight)
+        assertThat(activity.mappedRow().currentTextColor).isEqualTo(highlight)
     }
 }
