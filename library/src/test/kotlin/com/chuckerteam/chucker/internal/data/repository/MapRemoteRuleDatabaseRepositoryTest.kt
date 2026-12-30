@@ -4,7 +4,7 @@ import android.content.Context
 import android.os.Looper
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
-import com.chuckerteam.chucker.internal.data.entity.toMapRemoteRuleUrl
+import com.chuckerteam.chucker.internal.data.entity.withoutQueryAndFragment
 import com.chuckerteam.chucker.internal.data.room.MapRemoteRuleDao
 import com.chuckerteam.chucker.internal.data.room.MapRemoteRuleDatabase
 import com.google.common.truth.Truth.assertThat
@@ -44,7 +44,7 @@ internal class MapRemoteRuleDatabaseRepositoryTest {
     private fun save(
         target: String,
         method: String = "GET",
-    ) = runBlocking { testObject.saveRule(requestUrl.toMapRemoteRuleUrl(), method, target) }
+    ) = runBlocking { testObject.saveRule(requestUrl.withoutQueryAndFragment().toString(), method, target) }
 
     private fun targetOf(
         url: String,
@@ -145,7 +145,7 @@ internal class MapRemoteRuleDatabaseRepositoryTest {
         save("https://mock.example.com/post", method = "POST")
         assertThat(targetOf(requestUrl.toString(), "GET")).isNotNull()
 
-        runBlocking { testObject.deleteRule(requestUrl.toMapRemoteRuleUrl(), "GET") }
+        runBlocking { testObject.deleteRule(requestUrl.withoutQueryAndFragment().toString(), "GET") }
 
         assertThat(targetOf(requestUrl.toString(), "GET")).isNull()
         assertThat(targetOf(requestUrl.toString(), "POST")).isNotNull()

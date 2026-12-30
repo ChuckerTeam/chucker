@@ -4,7 +4,7 @@ import android.database.sqlite.SQLiteException
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.asLiveData
 import com.chuckerteam.chucker.internal.data.entity.MapRemoteRule
-import com.chuckerteam.chucker.internal.data.entity.toMapRemoteRuleUrl
+import com.chuckerteam.chucker.internal.data.entity.withoutQueryAndFragment
 import com.chuckerteam.chucker.internal.data.room.MapRemoteRuleDatabase
 import com.chuckerteam.chucker.internal.support.Logger
 import kotlinx.coroutines.flow.catch
@@ -27,7 +27,7 @@ internal class MapRemoteRuleDatabaseRepository(
     ): HttpUrl? {
         val targets = loadTargets()
         if (targets.isEmpty()) return null
-        val target = targets[RuleKey(url.toMapRemoteRuleUrl(), method.uppercase())] ?: return null
+        val target = targets[RuleKey(url.withoutQueryAndFragment().toString(), method.uppercase())] ?: return null
         // A rule matches an endpoint, so the parameters of this call still have to reach it
         // unless the rule asks for specific ones.
         return if (target.encodedQuery == null) {
@@ -87,7 +87,6 @@ internal class MapRemoteRuleDatabaseRepository(
                 requestUrl = requestUrl,
                 requestMethod = requestMethod.uppercase(),
                 targetUrl = targetUrl,
-                updatedAt = System.currentTimeMillis(),
             ),
         )
         invalidateTargets()

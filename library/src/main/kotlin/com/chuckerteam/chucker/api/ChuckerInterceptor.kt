@@ -3,7 +3,7 @@ package com.chuckerteam.chucker.api
 import android.content.Context
 import androidx.annotation.VisibleForTesting
 import com.chuckerteam.chucker.internal.data.entity.HttpTransaction
-import com.chuckerteam.chucker.internal.data.entity.toMapRemoteRuleUrl
+import com.chuckerteam.chucker.internal.data.entity.withoutQueryAndFragment
 import com.chuckerteam.chucker.internal.data.repository.MapRemoteTargetResolver
 import com.chuckerteam.chucker.internal.data.repository.RepositoryProvider
 import com.chuckerteam.chucker.internal.support.CacheDirectoryProvider
@@ -100,7 +100,6 @@ public class ChuckerInterceptor private constructor(
         }
         val mapRemoteTarget = resolveMapRemoteTarget(chain, transaction)
         val sentRequest = if (mapRemoteTarget != null) request.mappedTo(mapRemoteTarget) else request
-        transaction.isNetworkInterceptor = chain.connection() != null
         if (!requestProcessor.process(request, transaction)) {
             return chain.proceed(sentRequest)
         }
@@ -131,10 +130,9 @@ public class ChuckerInterceptor private constructor(
         // A network interceptor already holds a connection, and OkHttp fails the call if the host changes.
         if (chain.connection() != null) {
             Logger.warn(
-                "Ignoring Map Remote rule for ${request.url.toMapRemoteRuleUrl()}: " +
+                "Ignoring Map Remote rule for ${request.url.withoutQueryAndFragment()}: " +
                     "it needs an application interceptor",
             )
-            transaction.isMapRemoteIgnored = true
             return null
         }
         transaction.mappedUrl = target.toString()

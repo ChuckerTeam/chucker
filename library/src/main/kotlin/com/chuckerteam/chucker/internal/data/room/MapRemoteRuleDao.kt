@@ -9,7 +9,7 @@ import kotlinx.coroutines.flow.Flow
 
 @Dao
 internal interface MapRemoteRuleDao {
-    @Query("SELECT * FROM map_remote_rules ORDER BY updatedAt DESC")
+    @Query("SELECT * FROM map_remote_rules ORDER BY requestUrl, requestMethod")
     fun observeAll(): Flow<List<MapRemoteRule>>
 
     @Query("SELECT * FROM map_remote_rules")

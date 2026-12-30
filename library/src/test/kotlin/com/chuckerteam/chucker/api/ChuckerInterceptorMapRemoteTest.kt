@@ -104,8 +104,6 @@ internal class ChuckerInterceptorMapRemoteTest {
         val transaction = chucker.expectTransaction()
         assertThat(transaction.url).isEqualTo(originalUrl.toString())
         assertThat(transaction.mappedUrl).isEqualTo(targetUrl.toString())
-        assertThat(transaction.isMapRemoteIgnored).isFalse()
-        assertThat(transaction.isNetworkInterceptor).isFalse()
         assertThat(transaction.responseBody).isEqualTo("mocked")
     }
 
@@ -159,22 +157,8 @@ internal class ChuckerInterceptorMapRemoteTest {
         assertThat(targetServer.requestCount).isEqualTo(0)
         val transaction = chucker.expectTransaction()
         assertThat(transaction.mappedUrl).isNull()
-        assertThat(transaction.isMapRemoteIgnored).isTrue()
-        assertThat(transaction.isNetworkInterceptor).isTrue()
-    }
-
-    @Test
-    fun `network interceptor without a matching rule reports nothing`() {
-        originalServer.enqueue(MockResponse())
-        val chucker = chucker()
-
-        ClientFactory.NETWORK
-            .create(chucker)
-            .newCall(Request.Builder().url(originalServer.url("/other")).build())
-            .execute()
-            .close()
-
-        assertThat(chucker.expectTransaction().isMapRemoteIgnored).isFalse()
+        // What the Chucker UI relies on to tell a call recorded by a network interceptor.
+        assertThat(transaction.hostIp).isNotNull()
     }
 
     @Test

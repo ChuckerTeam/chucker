@@ -68,9 +68,7 @@ internal class HttpTransaction(
     @ColumnInfo(name = "sseStreamClosed") var sseStreamClosed: Boolean = false,
     @ColumnInfo(name = "sseEventsTruncated") var sseEventsTruncated: Boolean = false,
     @ColumnInfo(name = "mappedUrl") var mappedUrl: String? = null,
-    @ColumnInfo(name = "isMapRemoteIgnored") var isMapRemoteIgnored: Boolean = false,
     @ColumnInfo(name = "encodedUrl") var encodedUrl: String? = null,
-    @ColumnInfo(name = "isNetworkInterceptor") var isNetworkInterceptor: Boolean = false,
 ) {
     @Ignore
     constructor() : this(
@@ -347,9 +345,7 @@ internal class HttpTransaction(
             (sseStreamClosed == other.sseStreamClosed) &&
             (sseEventsTruncated == other.sseEventsTruncated) &&
             (mappedUrl == other.mappedUrl) &&
-            (isMapRemoteIgnored == other.isMapRemoteIgnored) &&
-            (encodedUrl == other.encodedUrl) &&
-            (isNetworkInterceptor == other.isNetworkInterceptor)
+            (encodedUrl == other.encodedUrl)
     }
 
     fun copyForUpdate(): HttpTransaction =
@@ -390,8 +386,6 @@ internal class HttpTransaction(
             sseStreamClosed = sseStreamClosed,
             sseEventsTruncated = sseEventsTruncated,
             mappedUrl = mappedUrl,
-            isMapRemoteIgnored = isMapRemoteIgnored,
             encodedUrl = encodedUrl,
-            isNetworkInterceptor = isNetworkInterceptor,
         )
 }
