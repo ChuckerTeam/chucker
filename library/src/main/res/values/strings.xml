@@ -99,4 +99,5 @@
     <string name="chucker_sse_events_empty_closed">No events saved</string>
     <string name="chucker_sse_search_no_matches">No matching events</string>
     <string name="chucker_sse_event_copied">Event Copied</string>
+    <string name="chucker_sse_retry_interval">Last retry interval: %1$d ms</string>
 </resources>

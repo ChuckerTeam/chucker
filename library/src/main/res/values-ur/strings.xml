@@ -94,4 +94,5 @@
     <string name="chucker_sse_events_empty_closed">کوئی ایونٹ محفوظ نہیں ہوا</string>
     <string name="chucker_sse_search_no_matches">کوئی مماثل ایونٹ نہیں</string>
     <string name="chucker_sse_event_copied">ایونٹ کاپی ہو گیا</string>
+    <string name="chucker_sse_retry_interval">دوبارہ کوشش کا آخری وقفہ: %1$d ملی سیکنڈ</string>
 </resources>

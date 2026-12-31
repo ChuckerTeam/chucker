@@ -16,7 +16,21 @@
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toTopOf="parent"
-        tools:text="Live | 12 events (capped at 500)" />
+        tools:text="Live | 12 events" />
+
+    <TextView
+        android:id="@+id/eventsRetry"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:paddingHorizontal="@dimen/chucker_doub_grid"
+        android:paddingBottom="@dimen/chucker_base_grid"
+        android:textAppearance="@style/Chucker.TextAppearance.Label"
+        android:visibility="gone"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toBottomOf="@id/eventsHeader"
+        tools:text="Last retry interval: 3000 ms"
+        tools:visibility="visible" />
 
     <View
         android:id="@+id/eventsHeaderDivider"
@@ -25,7 +39,7 @@
         android:background="?android:attr/listDivider"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@id/eventsHeader" />
+        app:layout_constraintTop_toBottomOf="@id/eventsRetry" />
 
     <androidx.recyclerview.widget.RecyclerView
         android:id="@+id/eventsRecyclerView"

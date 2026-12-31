@@ -94,4 +94,5 @@
     <string name="chucker_sse_events_empty_closed">कोई इवेंट नहीं सहेजा गया</string>
     <string name="chucker_sse_search_no_matches">कोई मेल खाने वाला इवेंट नहीं</string>
     <string name="chucker_sse_event_copied">इवेंट कॉपी हो गया</string>
+    <string name="chucker_sse_retry_interval">फिर से कोशिश करने का पिछला अंतराल: %1$d मिलीसेकंड</string>
 </resources>

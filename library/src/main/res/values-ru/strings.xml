@@ -96,4 +96,5 @@
     <string name="chucker_sse_events_empty_closed">Нет сохранённых событий</string>
     <string name="chucker_sse_search_no_matches">Нет подходящих событий</string>
     <string name="chucker_sse_event_copied">Событие скопировано</string>
+    <string name="chucker_sse_retry_interval">Последний интервал повторной попытки: %1$d мс</string>
 </resources>

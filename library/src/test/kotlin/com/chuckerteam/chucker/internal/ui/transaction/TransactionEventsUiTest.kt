@@ -1,11 +1,13 @@
 package com.chuckerteam.chucker.internal.ui.transaction
 
+import android.view.LayoutInflater
 import android.view.View
 import android.widget.FrameLayout
 import androidx.fragment.app.FragmentActivity
 import androidx.test.core.app.ApplicationProvider
 import androidx.viewpager.widget.PagerAdapter
 import com.chuckerteam.chucker.R
+import com.chuckerteam.chucker.databinding.ChuckerFragmentTransactionEventsBinding
 import com.chuckerteam.chucker.internal.data.entity.SseEvent
 import com.google.common.truth.Truth.assertThat
 import org.junit.Test
@@ -15,6 +17,27 @@ import org.robolectric.RobolectricTestRunner
 
 @RunWith(RobolectricTestRunner::class)
 internal class TransactionEventsUiTest {
+    @Test
+    fun `retry header follows the latest saved event including zero and clears on removal`() {
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        context.setTheme(R.style.Chucker_Theme)
+        val binding = ChuckerFragmentTransactionEventsBinding.inflate(LayoutInflater.from(context))
+        val event = sampleEvent(0, "message", null, "first")
+        binding.bindRetryInterval(listOf(event))
+        assertThat(binding.eventsRetry.visibility).isEqualTo(View.GONE)
+
+        val first = event.copy(retryMs = 3000L)
+        binding.bindRetryInterval(listOf(first))
+        assertThat(binding.eventsRetry.text.toString()).isEqualTo("Last retry interval: 3000 ms")
+        binding.bindRetryInterval(listOf(first, event.copy(sequenceNumber = 1, retryMs = 0L)))
+        assertThat(binding.eventsRetry.visibility).isEqualTo(View.VISIBLE)
+        assertThat(binding.eventsRetry.text.toString()).isEqualTo("Last retry interval: 0 ms")
+
+        binding.bindRetryInterval(emptyList())
+        assertThat(binding.eventsRetry.visibility).isEqualTo(View.GONE)
+        assertThat(binding.eventsRetry.text.toString()).isEmpty()
+    }
+
     @Test
     fun `filterEvents matches data, eventType, and eventId case-insensitively`() {
         val events =

@@ -98,4 +98,5 @@
     <string name="chucker_sse_events_empty_closed">لم يتم حفظ أي أحداث</string>
     <string name="chucker_sse_search_no_matches">لا توجد أحداث مطابقة</string>
     <string name="chucker_sse_event_copied">تم نسخ الحدث</string>
+    <string name="chucker_sse_retry_interval">آخر فاصل زمني لإعادة المحاولة: %1$d مللي ثانية</string>
 </resources>

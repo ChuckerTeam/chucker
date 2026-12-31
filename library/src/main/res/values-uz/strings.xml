@@ -94,4 +94,5 @@
     <string name="chucker_sse_events_empty_closed">Hodisalar saqlanmadi</string>
     <string name="chucker_sse_search_no_matches">Mos hodisalar yo‘q</string>
     <string name="chucker_sse_event_copied">Hodisa nusxalandi</string>
+    <string name="chucker_sse_retry_interval">Oxirgi qayta urinish oraligʻi: %1$d ms</string>
 </resources>

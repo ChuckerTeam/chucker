@@ -70,6 +70,7 @@ internal class TransactionEventsFragment :
         viewModel.sseEvents.observe(viewLifecycleOwner) { events ->
             val hadEvents = allEvents.isNotEmpty()
             allEvents = events
+            binding?.bindRetryInterval(events)
             renderHeader(currentTransaction)
             renderFilteredEvents()
             if (hadEvents != events.isNotEmpty()) {
@@ -179,4 +180,11 @@ internal class TransactionEventsFragment :
             }
         }
     }
+}
+
+internal fun ChuckerFragmentTransactionEventsBinding.bindRetryInterval(events: List<SseEvent>) {
+    // The parser carries the last valid retry value forward to subsequent events.
+    val retryMs = events.lastOrNull()?.retryMs
+    eventsRetry.isVisible = retryMs != null
+    eventsRetry.text = retryMs?.let { root.resources.getString(R.string.chucker_sse_retry_interval, it) }
 }
