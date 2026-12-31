@@ -122,6 +122,22 @@ internal class FormatUtilsTest {
     }
 
     @Test
+    fun `headers are escaped in markup`() {
+        val headers = listOf(HttpHeader("Link", "<https://example.com/?a=1&b=2>; rel=\"next\""))
+        val result = FormatUtils.formatHeaders(headers, withMarkup = true)
+        val expected = "<b> Link: </b>&lt;https://example.com/?a=1&amp;b=2&gt;; rel=\"next\" <br />"
+        assertThat(result).isEqualTo(expected)
+    }
+
+    @Test
+    fun `headers are not escaped without markup`() {
+        val headers = listOf(HttpHeader("Link", "<https://example.com/?a=1&b=2>; rel=\"next\""))
+        val result = FormatUtils.formatHeaders(headers, withMarkup = false)
+        val expected = "Link: <https://example.com/?a=1&b=2>; rel=\"next\"\n"
+        assertThat(result).isEqualTo(expected)
+    }
+
+    @Test
     fun `byte count can be zero`() {
         val resultNonSi = FormatUtils.formatByteCount(0, si = false)
         val resultSi = FormatUtils.formatByteCount(0, si = true)

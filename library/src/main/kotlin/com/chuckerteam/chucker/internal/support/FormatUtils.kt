@@ -34,11 +34,15 @@ internal object FormatUtils {
     ): String =
         httpHeaders?.joinToString(separator = "") { header ->
             if (withMarkup) {
-                "<b> ${header.name}: </b>${header.value} <br />"
+                "<b> ${header.name.escapeHtml()}: </b>${header.value.escapeHtml()} <br />"
             } else {
                 "${header.name}: ${header.value}\n"
             }
         } ?: ""
+
+    // The markup is shown with HtmlCompat.fromHtml, which would read a '<' or '&' in a header as HTML,
+    // so the URL in `Link: <https://example.com/?page=2>; rel="next"` would be dropped as a tag.
+    private fun String.escapeHtml(): String = replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
 
     fun formatByteCount(
         bytes: Long,
