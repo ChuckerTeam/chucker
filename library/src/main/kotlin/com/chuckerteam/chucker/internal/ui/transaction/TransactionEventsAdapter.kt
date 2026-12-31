@@ -96,9 +96,11 @@ internal class TransactionEventsAdapter(
 
         private fun updateToggle() {
             val layout = binding.eventData.layout ?: return
-            val lines = layout.lineCount
+            val lastLine = layout.lineCount - 1
             binding.eventToggle.isVisible =
-                lines > previewLines || (lines > 0 && layout.getEllipsisCount(lines - 1) > 0)
+                lastLine >= previewLines ||
+                (lastLine >= 0 && layout.getEllipsisCount(lastLine) > 0) ||
+                (lastLine >= 0 && layout.getLineEnd(lastLine) < layout.text.length)
         }
     }
 
