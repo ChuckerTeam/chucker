@@ -3,14 +3,19 @@ package com.chuckerteam.chucker.api
 import android.content.Context
 import androidx.annotation.VisibleForTesting
 import com.chuckerteam.chucker.internal.data.entity.HttpTransaction
+import com.chuckerteam.chucker.internal.data.entity.withoutQueryAndFragment
+import com.chuckerteam.chucker.internal.data.repository.MapRemoteTargetResolver
+import com.chuckerteam.chucker.internal.data.repository.RepositoryProvider
 import com.chuckerteam.chucker.internal.support.CacheDirectoryProvider
 import com.chuckerteam.chucker.internal.support.DEFAULT_MAX_SSE_EVENTS
+import com.chuckerteam.chucker.internal.support.Logger
 import com.chuckerteam.chucker.internal.support.PlainTextDecoder
 import com.chuckerteam.chucker.internal.support.RequestProcessor
 import com.chuckerteam.chucker.internal.support.ResponseProcessor
 import com.chuckerteam.chucker.internal.support.addNonBlankPathSegments
 import okhttp3.HttpUrl
 import okhttp3.Interceptor
+import okhttp3.Request
 import okhttp3.Response
 import java.io.IOException
 
@@ -63,6 +68,12 @@ public class ChuckerInterceptor private constructor(
     private val skipDomains = builder.skipDomains.toSet()
     private val skipDomainRegex = builder.skipDomainRegex.toSet()
 
+    private val mapRemoteTargetResolver =
+        builder.mapRemoteTargetResolver
+            ?: MapRemoteTargetResolver { url, method ->
+                RepositoryProvider.mapRemoteRuleOrNull()?.findTarget(url, method)
+            }
+
     init {
         if (builder.createShortcut) {
             Chucker.createShortcut(builder.context)
@@ -84,12 +95,17 @@ public class ChuckerInterceptor private constructor(
         // Skip evaluation of domain if the path is already skipped
         val shouldSkipDomain =
             shouldSkipPath || skipDomains.contains(host) || skipDomainRegex.any { it.matches(host) }
-        if (shouldSkipPath || shouldSkipDomain || !requestProcessor.process(request, transaction)) {
+        if (shouldSkipPath || shouldSkipDomain) {
             return chain.proceed(request)
+        }
+        val mapRemoteTarget = resolveMapRemoteTarget(chain, transaction)
+        val sentRequest = if (mapRemoteTarget != null) request.mappedTo(mapRemoteTarget) else request
+        if (!requestProcessor.process(request, transaction)) {
+            return chain.proceed(sentRequest)
         }
         val response =
             try {
-                chain.proceed(request)
+                chain.proceed(sentRequest)
             } catch (e: IOException) {
                 transaction.error = e.toString()
                 collector.onResponseReceived(transaction)
@@ -104,6 +120,31 @@ public class ChuckerInterceptor private constructor(
                 ?.hostAddress
         return responseProcessor.process(response, transaction)
     }
+
+    private fun resolveMapRemoteTarget(
+        chain: Interceptor.Chain,
+        transaction: HttpTransaction,
+    ): HttpUrl? {
+        val request = chain.request()
+        val target = mapRemoteTargetResolver.findTarget(request.url, request.method) ?: return null
+        // A network interceptor already holds a connection, and OkHttp fails the call if the host changes.
+        if (chain.connection() != null) {
+            Logger.warn(
+                "Ignoring Map Remote rule for ${request.url.withoutQueryAndFragment()}: " +
+                    "it needs an application interceptor",
+            )
+            return null
+        }
+        transaction.mappedUrl = target.toString()
+        return target
+    }
+
+    /** A `Host` header set by the app names the original server, so OkHttp has to set the one of the target. */
+    private fun Request.mappedTo(target: HttpUrl): Request =
+        newBuilder()
+            .url(target)
+            .removeHeader("Host")
+            .build()
 
     /**
      * Assembles a new [ChuckerInterceptor].
@@ -126,6 +167,7 @@ public class ChuckerInterceptor private constructor(
         internal val skipPathsRegex = mutableSetOf<Regex>()
         internal val skipDomains = mutableSetOf<String>()
         internal val skipDomainRegex = mutableSetOf<Regex>()
+        internal var mapRemoteTargetResolver: MapRemoteTargetResolver? = null
 
         /**
          * Sets the [ChuckerCollector] to customize data retention.
@@ -213,6 +255,15 @@ public class ChuckerInterceptor private constructor(
         internal fun cacheDirectorProvider(provider: CacheDirectoryProvider): Builder =
             apply {
                 this.cacheDirectoryProvider = provider
+            }
+
+        /**
+         * Sets where calls are mapped to, instead of the rules saved from the Chucker UI.
+         */
+        @VisibleForTesting
+        internal fun mapRemoteTargetResolver(resolver: MapRemoteTargetResolver): Builder =
+            apply {
+                this.mapRemoteTargetResolver = resolver
             }
 
         /**
