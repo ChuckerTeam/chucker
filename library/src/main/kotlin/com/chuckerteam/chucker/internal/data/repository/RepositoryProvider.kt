@@ -6,24 +6,34 @@ import com.chuckerteam.chucker.internal.data.repository.RepositoryProvider.initi
 import com.chuckerteam.chucker.internal.data.room.ChuckerDatabase
 
 /**
- * A singleton to hold the [HttpTransactionRepository] instance.
- * Make sure you call [initialize] before accessing the stored instance.
+ * A singleton to hold the [HttpTransactionRepository] and [MapRemoteRuleRepository] instances.
+ * Make sure you call [initialize] before accessing the stored instances.
  */
 internal object RepositoryProvider {
     private var transactionRepository: HttpTransactionRepository? = null
+    private var mapRemoteRuleRepository: MapRemoteRuleRepository? = null
 
     fun transaction(): HttpTransactionRepository =
         checkNotNull(transactionRepository) {
             "You can't access the transaction repository if you don't initialize it!"
         }
 
+    fun mapRemoteRule(): MapRemoteRuleRepository =
+        checkNotNull(mapRemoteRuleRepository) {
+            "You can't access the Map Remote rule repository if you don't initialize it!"
+        }
+
+    /** The Map Remote rules, or null if [initialize] wasn't called, in which case no call is mapped. */
+    fun mapRemoteRuleOrNull(): MapRemoteRuleRepository? = mapRemoteRuleRepository
+
     /**
      * Idempotent method. Must be called before accessing the repositories.
      */
     fun initialize(applicationContext: Context) {
-        if (transactionRepository == null) {
+        if (transactionRepository == null || mapRemoteRuleRepository == null) {
             val db = ChuckerDatabase.create(applicationContext)
             transactionRepository = HttpTransactionDatabaseRepository(db)
+            mapRemoteRuleRepository = MapRemoteRuleDatabaseRepository(db)
         }
     }
 
@@ -33,5 +43,6 @@ internal object RepositoryProvider {
     @VisibleForTesting
     fun close() {
         transactionRepository = null
+        mapRemoteRuleRepository = null
     }
 }
