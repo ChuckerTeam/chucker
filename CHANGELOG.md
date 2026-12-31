@@ -8,6 +8,7 @@ Please add your entries according to this format.
 ### Added
 
 -   Added Brazilian Portuguese translation
+-   Added non-blocking Server-Sent Events (`text/event-stream`) inspection with live counts, the last retry interval and expandable event previews. The Events tab retains the latest 500 events per stream by default. Configure the window with `ChuckerInterceptor.Builder.maxSseEvents()` [#1726]
 
 ### Fixed
 

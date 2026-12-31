@@ -5,6 +5,7 @@ import androidx.lifecycle.Observer
 import com.chuckerteam.chucker.internal.InstantExecutorExtension
 import com.chuckerteam.chucker.internal.data.entity.HttpTransaction
 import com.chuckerteam.chucker.internal.data.entity.HttpTransactionTuple
+import com.chuckerteam.chucker.internal.data.entity.SseEvent
 import com.chuckerteam.chucker.internal.data.repository.HttpTransactionRepository
 import com.chuckerteam.chucker.internal.data.repository.RepositoryProvider
 import com.chuckerteam.chucker.util.TestTransactionFactory
@@ -63,6 +64,7 @@ internal class TransactionViewModelTest {
     private lateinit var shareAsCurlAvailableObserver: Observer<Boolean>
 
     private val transaction = MutableLiveData<HttpTransaction?>()
+    private val sseEvents = MutableLiveData<List<SseEvent>>()
 
     private lateinit var viewModel: TransactionViewModel
 
@@ -81,6 +83,7 @@ internal class TransactionViewModelTest {
         every { shareAsTextAvailableObserver.onChanged(any()) } just runs
         every { shareAsCurlAvailableObserver.onChanged(any()) } just runs
         every { transactionRepository.getTransaction(any()) } returns transaction
+        every { transactionRepository.getSseEvents(any()) } returns sseEvents
         mockkObject(RepositoryProvider)
         every { RepositoryProvider.transaction() } returns transactionRepository
         viewModel = TransactionViewModel(transactionId = mockTransactionId)
@@ -305,5 +308,23 @@ internal class TransactionViewModelTest {
     @Test
     fun `transaction property returns repository LiveData`() {
         assertSame(transaction, viewModel.transaction)
+    }
+
+    @Test
+    fun `sseEvents property returns repository LiveData`() {
+        assertSame(sseEvents, viewModel.sseEvents)
+    }
+
+    @Test
+    fun `isSseTransaction reflects transaction isSse and emits distinct changes`() {
+        val observed = mutableListOf<Boolean>()
+        viewModel.isSseTransaction.observeForever { observed.add(it) }
+
+        transaction.value = mockk { every { isSse } returns false }
+        transaction.value = mockk { every { isSse } returns false }
+        transaction.value = mockk { every { isSse } returns true }
+        transaction.value = mockk { every { isSse } returns true }
+
+        assertEquals(listOf(false, true), observed)
     }
 }
