@@ -93,6 +93,7 @@ internal class SseHttpTask(
     }
 
     private suspend fun writeSampleEvents(output: OutputStream) {
+        output.write("retry: 3000\n\n".toByteArray(Charsets.UTF_8))
         SAMPLE_TOKENS.forEachIndexed { index, token ->
             val payload =
                 "event: message\n" +
@@ -102,6 +103,15 @@ internal class SseHttpTask(
             output.flush()
             delay(EVENT_INTERVAL_MS)
         }
+        // Send one multi-line event that exceeds the collapsed preview.
+        val summary =
+            buildString {
+                append("event: summary\n")
+                append("data: Tokens received:\n")
+                SAMPLE_TOKENS.forEachIndexed { index, token -> append("data: ${index + 1}. $token\n") }
+                append("data: Full message: ${SAMPLE_TOKENS.joinToString("")}\n\n")
+            }
+        output.write(summary.toByteArray(Charsets.UTF_8))
         val doneEvent = "event: done\ndata: [DONE]\n\n"
         output.write(doneEvent.toByteArray(Charsets.UTF_8))
         output.flush()

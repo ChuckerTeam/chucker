@@ -129,6 +129,10 @@ For `text/event-stream` responses, Chucker counts parsed events and keeps the la
 Set `maxSseEvents(count)` to a positive integer to change the window. Larger windows use more memory and disk space.
 For example, with a limit of 100, after 350 events you can inspect events 251 through 350.
 
+In the **Events** tab, tap an event to copy its full saved payload. For previews longer than 12 displayed
+lines, use **Show more** or **Show less** to change how much is visible. **Last retry interval** shows the
+most recent reconnect delay recorded with the saved events, even when you filter the list.
+
 Plain streams update as the app reads them. Chucker never drains an open SSE stream to finish capturing it.
 The raw response preview still follows `maxContentLength`. If Chucker receives a compressed stream, it parses
 the captured bytes on close. Individual event arrival times are unavailable in that case.
