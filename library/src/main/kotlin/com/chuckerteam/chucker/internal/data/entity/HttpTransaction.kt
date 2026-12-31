@@ -269,8 +269,9 @@ internal class HttpTransaction(
         } ?: SpannableStringBuilder.valueOf("")
 
     fun populateUrl(httpUrl: HttpUrl): HttpTransaction {
+        // Decoding turns %26 into & and %2B into +, so the original URL could not be restored from it
+        url = FormattedUrl.fromHttpUrl(httpUrl, encoded = true).url
         val formattedUrl = FormattedUrl.fromHttpUrl(httpUrl, encoded = false)
-        url = formattedUrl.url
         host = formattedUrl.host
         path = formattedUrl.pathWithQuery
         scheme = formattedUrl.scheme
