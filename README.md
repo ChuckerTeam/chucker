@@ -195,7 +195,7 @@ You can map an endpoint to another URL (a mock server, a staging host...) from t
   <img src="assets/chucker-map-remote.png" alt="Map Remote: the menu of the Overview tab, the rule form, and a mapped call" width="90%"/>
 </p>
 
-Rules are kept across app restarts and when clearing the recorded requests. Manage them from **Map Remote rules** in the overflow menu of the main screen. Mapped requests are recorded with their original URL and show where they were sent to.
+Rules are kept across app restarts and when clearing the recorded requests, but are cleared when a Chucker update changes its database, like the recorded requests. Manage them from **Map Remote rules** in the overflow menu of the main screen. Mapped requests are recorded with their original URL and show where they were sent to.
 
 A few things to keep in mind:
 
