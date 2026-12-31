@@ -5,14 +5,14 @@ import androidx.lifecycle.LiveData
 import androidx.lifecycle.asLiveData
 import com.chuckerteam.chucker.internal.data.entity.MapRemoteRule
 import com.chuckerteam.chucker.internal.data.entity.withoutQueryAndFragment
-import com.chuckerteam.chucker.internal.data.room.MapRemoteRuleDatabase
+import com.chuckerteam.chucker.internal.data.room.ChuckerDatabase
 import com.chuckerteam.chucker.internal.support.Logger
 import kotlinx.coroutines.flow.catch
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
 internal class MapRemoteRuleDatabaseRepository(
-    database: MapRemoteRuleDatabase,
+    database: ChuckerDatabase,
 ) : MapRemoteRuleRepository {
     private val dao = database.mapRemoteRuleDao()
     private val lock = Any()
@@ -49,7 +49,8 @@ internal class MapRemoteRuleDatabaseRepository(
             } catch (e: SQLiteException) {
                 onReadFailed(e)
             } catch (e: IllegalStateException) {
-                // What Room throws when it can't open the database, e.g. after a downgrade.
+                // What Room throws when it can't open the database, e.g. after a downgrade, or when the
+                // app makes a call on the main thread.
                 onReadFailed(e)
             }
         }

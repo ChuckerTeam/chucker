@@ -4,7 +4,6 @@ import android.content.Context
 import androidx.annotation.VisibleForTesting
 import com.chuckerteam.chucker.internal.data.repository.RepositoryProvider.initialize
 import com.chuckerteam.chucker.internal.data.room.ChuckerDatabase
-import com.chuckerteam.chucker.internal.data.room.MapRemoteRuleDatabase
 
 /**
  * A singleton to hold the [HttpTransactionRepository] and [MapRemoteRuleRepository] instances.
@@ -31,12 +30,10 @@ internal object RepositoryProvider {
      * Idempotent method. Must be called before accessing the repositories.
      */
     fun initialize(applicationContext: Context) {
-        if (transactionRepository == null) {
+        if (transactionRepository == null || mapRemoteRuleRepository == null) {
             val db = ChuckerDatabase.create(applicationContext)
             transactionRepository = HttpTransactionDatabaseRepository(db)
-        }
-        if (mapRemoteRuleRepository == null) {
-            mapRemoteRuleRepository = MapRemoteRuleDatabaseRepository(MapRemoteRuleDatabase.create(applicationContext))
+            mapRemoteRuleRepository = MapRemoteRuleDatabaseRepository(db)
         }
     }
 

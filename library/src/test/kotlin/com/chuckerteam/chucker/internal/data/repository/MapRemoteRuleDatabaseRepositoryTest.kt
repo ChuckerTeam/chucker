@@ -5,8 +5,8 @@ import android.os.Looper
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.chuckerteam.chucker.internal.data.entity.withoutQueryAndFragment
+import com.chuckerteam.chucker.internal.data.room.ChuckerDatabase
 import com.chuckerteam.chucker.internal.data.room.MapRemoteRuleDao
-import com.chuckerteam.chucker.internal.data.room.MapRemoteRuleDatabase
 import com.google.common.truth.Truth.assertThat
 import io.mockk.every
 import io.mockk.mockk
@@ -22,7 +22,7 @@ import org.robolectric.Shadows.shadowOf
 
 @RunWith(RobolectricTestRunner::class)
 internal class MapRemoteRuleDatabaseRepositoryTest {
-    private lateinit var db: MapRemoteRuleDatabase
+    private lateinit var db: ChuckerDatabase
     private lateinit var testObject: MapRemoteRuleDatabaseRepository
 
     private val requestUrl = "https://example.com/users".toHttpUrl()
@@ -32,7 +32,7 @@ internal class MapRemoteRuleDatabaseRepositoryTest {
         val context: Context = ApplicationProvider.getApplicationContext()
         db =
             Room
-                .inMemoryDatabaseBuilder(context, MapRemoteRuleDatabase::class.java)
+                .inMemoryDatabaseBuilder(context, ChuckerDatabase::class.java)
                 .allowMainThreadQueries()
                 .build()
         testObject = MapRemoteRuleDatabaseRepository(db)
@@ -63,12 +63,22 @@ internal class MapRemoteRuleDatabaseRepositoryTest {
     }
 
     @Test
+    fun `clearing the recorded requests keeps the rules`() {
+        save("https://mock.example.com/users")
+
+        runBlocking { db.transactionDao().deleteAll() }
+
+        assertThat(targetOf(requestUrl.toString())).isEqualTo("https://mock.example.com/users")
+        assertThat(MapRemoteRuleDatabaseRepository(db).findTarget(requestUrl, "GET")).isNotNull()
+    }
+
+    @Test
     fun `failing to open the database does not break the call`() {
         val brokenDao =
             mockk<MapRemoteRuleDao> {
                 every { getAll() } throws IllegalStateException("A migration was required")
             }
-        val brokenDb = mockk<MapRemoteRuleDatabase> { every { mapRemoteRuleDao() } returns brokenDao }
+        val brokenDb = mockk<ChuckerDatabase> { every { mapRemoteRuleDao() } returns brokenDao }
 
         assertThat(MapRemoteRuleDatabaseRepository(brokenDb).findTarget(requestUrl, "GET")).isNull()
     }
@@ -79,7 +89,7 @@ internal class MapRemoteRuleDatabaseRepositoryTest {
             mockk<MapRemoteRuleDao> {
                 every { observeAll() } returns flow { throw IllegalStateException("A migration was required") }
             }
-        val brokenDb = mockk<MapRemoteRuleDatabase> { every { mapRemoteRuleDao() } returns brokenDao }
+        val brokenDb = mockk<ChuckerDatabase> { every { mapRemoteRuleDao() } returns brokenDao }
         val rules = MapRemoteRuleDatabaseRepository(brokenDb).getRules()
 
         rules.observeForever { }
