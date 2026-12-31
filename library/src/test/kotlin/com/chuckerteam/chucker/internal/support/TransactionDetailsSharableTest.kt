@@ -31,4 +31,17 @@ internal class TransactionDetailsSharableTest {
 
         assertThat(sharedContent).isEqualTo(TestTransactionFactory.expectedHttpPostTransaction)
     }
+
+    @Test
+    fun `sharable content of a mapped transaction tells where it was sent`() {
+        val transaction =
+            TestTransactionFactory.createTransaction("GET").apply {
+                mappedUrl = "https://mock.example.com/"
+            }
+        val sharableTransaction = TransactionDetailsSharable(transaction, encodeUrls = false)
+
+        val sharedContent = sharableTransaction.toSharableUtf8Content(context)
+
+        assertThat(sharedContent).contains("Mapped to: https://mock.example.com/\n")
+    }
 }

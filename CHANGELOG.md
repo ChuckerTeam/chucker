@@ -8,6 +8,7 @@ Please add your entries according to this format.
 ### Added
 
 -   Added Brazilian Portuguese translation
+-   Map Remote: send future calls of an endpoint to another URL from the Chucker UI, without changing code or rebuilding [#1736] [#1737] [#1738] [#1739]
 
 ### Fixed
 
@@ -721,6 +722,10 @@ Initial release.
 [#1682]: https://github.com/ChuckerTeam/chucker/pull/1682
 [#1690]: https://github.com/ChuckerTeam/chucker/pull/1690
 [#1698]: https://github.com/ChuckerTeam/chucker/issues/1698
+[#1736]: https://github.com/ChuckerTeam/chucker/pull/1736
+[#1737]: https://github.com/ChuckerTeam/chucker/pull/1737
+[#1738]: https://github.com/ChuckerTeam/chucker/pull/1738
+[#1739]: https://github.com/ChuckerTeam/chucker/pull/1739
 [#1753]: https://github.com/ChuckerTeam/chucker/pull/1753
 [#1754]: https://github.com/ChuckerTeam/chucker/pull/1754
 [#1757]: https://github.com/ChuckerTeam/chucker/pull/1757
