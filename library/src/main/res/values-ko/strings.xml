@@ -94,4 +94,6 @@
     <string name="chucker_sse_search_no_matches">일치하는 이벤트가 없습니다</string>
     <string name="chucker_sse_event_copied">이벤트가 복사되었습니다</string>
     <string name="chucker_sse_retry_interval">마지막 재시도 간격: %1$d밀리초</string>
+    <string name="chucker_sse_show_more">더 보기</string>
+    <string name="chucker_sse_show_less">접기</string>
 </resources>

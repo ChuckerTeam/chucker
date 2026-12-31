@@ -69,4 +69,19 @@
         app:layout_constraintTop_toBottomOf="@id/eventType"
         tools:text="{&quot;delta&quot;:&quot; world&quot;}" />
 
+    <Button
+        android:id="@+id/eventToggle"
+        style="?attr/borderlessButtonStyle"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:minHeight="48dp"
+        android:text="@string/chucker_sse_show_more"
+        android:textAllCaps="false"
+        android:textColor="@color/chucker_color_primary"
+        android:visibility="gone"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toBottomOf="@id/eventData"
+        tools:visibility="visible" />
+
 </androidx.constraintlayout.widget.ConstraintLayout>

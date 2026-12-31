@@ -70,6 +70,7 @@ internal class TransactionEventsFragment :
         viewModel.sseEvents.observe(viewLifecycleOwner) { events ->
             val hadEvents = allEvents.isNotEmpty()
             allEvents = events
+            eventsAdapter.pruneExpansionState(events)
             binding?.bindRetryInterval(events)
             renderHeader(currentTransaction)
             renderFilteredEvents()

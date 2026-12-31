@@ -100,4 +100,6 @@
     <string name="chucker_sse_search_no_matches">No matching events</string>
     <string name="chucker_sse_event_copied">Event Copied</string>
     <string name="chucker_sse_retry_interval">Last retry interval: %1$d ms</string>
+    <string name="chucker_sse_show_more">Show more</string>
+    <string name="chucker_sse_show_less">Show less</string>
 </resources>

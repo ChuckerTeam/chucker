@@ -96,4 +96,6 @@
     <string name="chucker_sse_search_no_matches">Aucun événement correspondant</string>
     <string name="chucker_sse_event_copied">Événement copié</string>
     <string name="chucker_sse_retry_interval">Dernier délai avant une nouvelle tentative : %1$d ms</string>
+    <string name="chucker_sse_show_more">Afficher plus</string>
+    <string name="chucker_sse_show_less">Afficher moins</string>
 </resources>

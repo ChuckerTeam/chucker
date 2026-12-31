@@ -95,4 +95,6 @@
     <string name="chucker_sse_search_no_matches">Сәйкес оқиғалар жоқ</string>
     <string name="chucker_sse_event_copied">Оқиға көшірілді</string>
     <string name="chucker_sse_retry_interval">Соңғы қайталау аралығы: %1$d мс</string>
+    <string name="chucker_sse_show_more">Толығырақ көрсету</string>
+    <string name="chucker_sse_show_less">Жию</string>
 </resources>

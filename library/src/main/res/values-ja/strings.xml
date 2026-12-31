@@ -94,4 +94,6 @@
     <string name="chucker_sse_search_no_matches">一致するイベントがありません</string>
     <string name="chucker_sse_event_copied">イベントをコピーしました</string>
     <string name="chucker_sse_retry_interval">最後の再試行間隔: %1$d ミリ秒</string>
+    <string name="chucker_sse_show_more">もっと見る</string>
+    <string name="chucker_sse_show_less">折りたたむ</string>
 </resources>

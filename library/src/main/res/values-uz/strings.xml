@@ -95,4 +95,6 @@
     <string name="chucker_sse_search_no_matches">Mos hodisalar yo‘q</string>
     <string name="chucker_sse_event_copied">Hodisa nusxalandi</string>
     <string name="chucker_sse_retry_interval">Oxirgi qayta urinish oraligʻi: %1$d ms</string>
+    <string name="chucker_sse_show_more">Koʻproq koʻrsatish</string>
+    <string name="chucker_sse_show_less">Kamroq koʻrsatish</string>
 </resources>

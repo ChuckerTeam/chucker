@@ -99,4 +99,6 @@
     <string name="chucker_sse_search_no_matches">لا توجد أحداث مطابقة</string>
     <string name="chucker_sse_event_copied">تم نسخ الحدث</string>
     <string name="chucker_sse_retry_interval">آخر فاصل زمني لإعادة المحاولة: %1$d مللي ثانية</string>
+    <string name="chucker_sse_show_more">عرض المزيد</string>
+    <string name="chucker_sse_show_less">عرض أقل</string>
 </resources>

@@ -3,6 +3,7 @@ package com.chuckerteam.chucker.internal.ui.transaction
 import android.view.LayoutInflater
 import android.view.View
 import android.widget.FrameLayout
+import android.widget.TextView
 import androidx.fragment.app.FragmentActivity
 import androidx.test.core.app.ApplicationProvider
 import androidx.viewpager.widget.PagerAdapter
@@ -14,6 +15,8 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 @RunWith(RobolectricTestRunner::class)
 internal class TransactionEventsUiTest {
@@ -97,21 +100,21 @@ internal class TransactionEventsUiTest {
         val holder0 = adapter.onCreateViewHolder(parent, 0)
         adapter.onBindViewHolder(holder0, 0)
         val itemView0 = holder0.itemView
-        assertThat(itemView0.findViewById<android.widget.TextView>(R.id.eventOffset).text.toString())
+        assertThat(itemView0.findViewById<TextView>(R.id.eventOffset).text.toString())
             .isEqualTo("+140 ms")
-        assertThat(itemView0.findViewById<android.widget.TextView>(R.id.eventType).text.toString())
+        assertThat(itemView0.findViewById<TextView>(R.id.eventType).text.toString())
             .isEqualTo("event: message")
-        val idView0 = itemView0.findViewById<android.widget.TextView>(R.id.eventId)
+        val idView0 = itemView0.findViewById<TextView>(R.id.eventId)
         assertThat(idView0.visibility).isEqualTo(View.VISIBLE)
         assertThat(idView0.text.toString()).isEqualTo("id: 42")
-        assertThat(itemView0.findViewById<android.widget.TextView>(R.id.eventData).text.toString())
+        assertThat(itemView0.findViewById<TextView>(R.id.eventData).text.toString())
             .isEqualTo("payload-1")
 
         itemView0.performClick()
         assertThat(clicked).isEqualTo(withId)
 
         // Reuse the same holder across streams in both directions.
-        val offset = itemView0.findViewById<android.widget.TextView>(R.id.eventOffset)
+        val offset = itemView0.findViewById<TextView>(R.id.eventOffset)
         adapter.onBindViewHolder(holder0, 1)
         assertThat(offset.visibility).isEqualTo(View.GONE)
         assertThat(offset.text.toString()).isEmpty()
@@ -122,6 +125,77 @@ internal class TransactionEventsUiTest {
         adapter.onBindViewHolder(holder0, 2)
         assertThat(offset.visibility).isEqualTo(View.VISIBLE)
         assertThat(offset.text.toString()).isEqualTo("+0 ms")
+    }
+
+    @Test
+    fun `long events expand independently of copy and keep their state across holder reuse`() {
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        context.setTheme(R.style.Chucker_Theme)
+        val copied = mutableListOf<SseEvent>()
+        val adapter = TransactionEventsAdapter { copied.add(it) }
+        val holder = adapter.onCreateViewHolder(FrameLayout(context), 0)
+        val row = holder.itemView
+        val toggle = row.findViewById<TextView>(R.id.eventToggle)
+        val data = row.findViewById<TextView>(R.id.eventData)
+        val twelve = sampleEvent(0, "message", null, (1..12).joinToString("\n"))
+        val long = twelve.copy(sequenceNumber = 1, data = twelve.data + "\nlast line")
+        holder.bind(twelve)
+        row.layoutEvent()
+        assertThat(toggle.visibility).isEqualTo(View.GONE)
+        holder.bind(long)
+        row.layoutEvent()
+        assertThat(toggle.visibility).isEqualTo(View.VISIBLE)
+        assertThat(toggle.text.toString()).isEqualTo("Show more")
+        row.performClick()
+        assertThat(copied).containsExactly(long)
+
+        toggle.performClick()
+        row.layoutEvent()
+        assertThat(data.lineCount).isEqualTo(13)
+        assertThat(toggle.text.toString()).isEqualTo("Show less")
+        assertThat(copied).hasSize(1)
+        holder.bind(long.copy(transactionId = 2))
+        row.layoutEvent()
+        assertThat(data.maxLines).isEqualTo(12)
+        adapter.pruneExpansionState(listOf(long, long.copy(sequenceNumber = 2)))
+        holder.bind(long)
+        row.layoutEvent()
+        assertThat(data.lineCount).isEqualTo(13)
+        toggle.performClick()
+        row.layoutEvent()
+        assertThat(data.maxLines).isEqualTo(12)
+        assertThat(copied).hasSize(1)
+
+        toggle.performClick()
+        adapter.pruneExpansionState(listOf(long.copy(sequenceNumber = 2)))
+        holder.bind(long)
+        row.layoutEvent()
+        assertThat(data.maxLines).isEqualTo(12)
+    }
+
+    @Test
+    @Config(sdk = [33])
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `a single wrapped line expands only when the rendered preview overflows`() {
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        context.setTheme(R.style.Chucker_Theme)
+        val adapter = TransactionEventsAdapter {}
+        val holder = adapter.onCreateViewHolder(FrameLayout(context), 0)
+        val toggle = holder.itemView.findViewById<TextView>(R.id.eventToggle)
+        holder.bind(sampleEvent(0, "message", null, "word ".repeat(120)))
+        holder.itemView.layoutEvent(width = 240)
+        assertThat(toggle.visibility).isEqualTo(View.VISIBLE)
+        holder.itemView.layoutEvent(width = 4000)
+        assertThat(toggle.visibility).isEqualTo(View.GONE)
+    }
+
+    private fun View.layoutEvent(width: Int = 600) {
+        measure(
+            View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED),
+        )
+        layout(0, 0, measuredWidth, measuredHeight)
+        findViewById<TextView>(R.id.eventData).viewTreeObserver.dispatchOnPreDraw()
     }
 
     private fun sampleEvent(
