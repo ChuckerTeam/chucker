@@ -5,6 +5,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.chuckerteam.chucker.internal.data.entity.HttpHeader
 import com.chuckerteam.chucker.util.TestTransactionFactory
 import com.google.common.truth.Truth.assertThat
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -219,5 +220,19 @@ internal class TransactionCurlCommandSharableTest {
         assertThat(sharedContent).isEqualTo(
             """curl -X GET "https://graph.microsoft.com/v1.0/users?\${'$'}select=id&\${'$'}top=5"""",
         )
+    }
+
+    @Test
+    fun `create cURL command with the same encoded characters as in the request`() {
+        val requestUrl = "https://example.com/files/a%2Fb?since=10:00%2B02:00&brand=H%26M&tag=%23one&ids%5B%5D=1"
+        val transaction =
+            TestTransactionFactory
+                .createTransaction("GET")
+                .apply { populateUrl(requestUrl.toHttpUrl()) }
+        val sharableTransaction = TransactionCurlCommandSharable(transaction)
+
+        val sharedContent = sharableTransaction.toSharableUtf8Content(context)
+
+        assertThat(sharedContent).isEqualTo("curl -X GET \"$requestUrl\"")
     }
 }
