@@ -16,6 +16,7 @@ Please add your entries according to this format.
 -   Fixed the start time of requests in HAR exports. It was the local time of the device marked as UTC [#1754]
 -   Fixed "Share as cURL", HAR exports and the encoded URL in the details for URLs with characters like `%26`, `%2B` or `%23`. They were decoded and never encoded again [#1757]
 -   Fixed headers with `<`, `>` or `&` in the Request and Response tabs. They were read as HTML, so the URLs of a `Link` header were not shown [#1758]
+-   Fixed the GraphQL operation name missing for requests made with Apollo Kotlin 4 and later, which no longer send it in a header. It is now read from the `operationName` in the URL or the JSON body of the request [#1760]
 
 ### Dependency Updates
 
@@ -725,3 +726,4 @@ Initial release.
 [#1754]: https://github.com/ChuckerTeam/chucker/pull/1754
 [#1757]: https://github.com/ChuckerTeam/chucker/pull/1757
 [#1758]: https://github.com/ChuckerTeam/chucker/pull/1758
+[#1760]: https://github.com/ChuckerTeam/chucker/pull/1760

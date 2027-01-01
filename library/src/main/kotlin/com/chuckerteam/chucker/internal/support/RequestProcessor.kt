@@ -5,10 +5,13 @@ import com.chuckerteam.chucker.R
 import com.chuckerteam.chucker.api.BodyDecoder
 import com.chuckerteam.chucker.api.ChuckerCollector
 import com.chuckerteam.chucker.internal.data.entity.HttpTransaction
+import com.google.gson.stream.JsonReader
+import com.google.gson.stream.JsonToken
 import okhttp3.Request
 import okio.Buffer
 import okio.ByteString
 import okio.IOException
+import java.io.StringReader
 
 internal class RequestProcessor(
     private val context: Context,
@@ -23,6 +26,7 @@ internal class RequestProcessor(
     ): Boolean {
         processMetadata(request, transaction)
         processPayload(request, transaction)
+        processGraphQlOperationName(request, transaction)
         return collector.onRequestSent(transaction)
     }
 
@@ -100,4 +104,46 @@ internal class RequestProcessor(
     ) = graphQLOperationName != null ||
         request.url.pathSegments.contains("graphql") ||
         request.url.host.contains("graphql")
+
+    /**
+     * Apollo Kotlin 4 and later don't send the operation name in a header by default. For a GraphQL request
+     * without that header, the name comes from its `operationName` parameter: in the URL or in the JSON body.
+     */
+    private fun processGraphQlOperationName(
+        request: Request,
+        transaction: HttpTransaction,
+    ) {
+        if (!transaction.graphQlDetected || transaction.graphQlOperationName != null) {
+            return
+        }
+        transaction.graphQlOperationName =
+            request.url.queryParameter(OPERATION_NAME)
+                ?: transaction.requestBody?.let(::operationNameOf)
+    }
+
+    private fun operationNameOf(body: String): String? =
+        try {
+            JsonReader(StringReader(body)).use { it.readOperationName() }
+        } catch (_: IOException) {
+            // The body isn't JSON, or it was truncated before the operation name
+            null
+        }
+
+    private fun JsonReader.readOperationName(): String? {
+        if (peek() != JsonToken.BEGIN_OBJECT) {
+            return null
+        }
+        beginObject()
+        while (hasNext()) {
+            if (nextName() == OPERATION_NAME && peek() == JsonToken.STRING) {
+                return nextString()
+            }
+            skipValue()
+        }
+        return null
+    }
+
+    private companion object {
+        const val OPERATION_NAME = "operationName"
+    }
 }
