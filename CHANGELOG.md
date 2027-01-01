@@ -16,6 +16,7 @@ Please add your entries according to this format.
 -   Fixed the start time of requests in HAR exports. It was the local time of the device marked as UTC [#1754]
 -   Fixed "Share as cURL", HAR exports and the encoded URL in the details for URLs with characters like `%26`, `%2B` or `%23`. They were decoded and never encoded again [#1757]
 -   Fixed headers with `<`, `>` or `&` in the Request and Response tabs. They were read as HTML, so the URLs of a `Link` header were not shown [#1758]
+-   Fixed large request bodies being copied into memory in full before being cut to `maxContentLength`. Uploading a large file could crash with `OutOfMemoryError` [#1068]
 
 ### Dependency Updates
 

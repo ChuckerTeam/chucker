@@ -35,6 +35,7 @@ import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.EnumSource
 import java.io.File
 import java.net.HttpURLConnection.HTTP_NO_CONTENT
+import java.util.zip.Deflater
 
 @ExtendWith(NoLoggerRule::class)
 internal class ChuckerInterceptorTest {
@@ -604,6 +605,87 @@ internal class ChuckerInterceptorTest {
             """.trimIndent(),
         )
         assertThat(transaction.requestPayloadSize).isEqualTo(request.body!!.contentLength())
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = ClientFactory::class)
+    fun `request body over max content length is not kept in memory by Chucker`(factory: ClientFactory) {
+        server.enqueue(MockResponse())
+        val chuckerInterceptor =
+            ChuckerInterceptorDelegate(
+                maxContentLength = SEGMENT_SIZE,
+                cacheDirectoryProvider = { tempDir },
+            )
+        val client = factory.create(chuckerInterceptor)
+
+        val chunk = "!".repeat(SEGMENT_SIZE.toInt())
+        val chunkCount = 256
+        var largestBufferedSize = 0L
+        val request =
+            object : RequestBody() {
+                override fun contentType() = "text/plain".toMediaType()
+
+                override fun contentLength() = SEGMENT_SIZE * chunkCount
+
+                override fun writeTo(sink: BufferedSink) {
+                    repeat(chunkCount) {
+                        sink.writeUtf8(chunk)
+                        largestBufferedSize = maxOf(largestBufferedSize, sink.buffer.size)
+                    }
+                }
+            }.toServerRequest(serverUrl)
+        client.newCall(request).execute().readByteStringBody()
+
+        val transaction = chuckerInterceptor.expectTransaction()
+        assertThat(largestBufferedSize).isLessThan(SEGMENT_SIZE * 4)
+        assertThat(transaction.requestBody).isEqualTo(
+            """
+            $chunk
+
+            --- Content truncated ---
+            """.trimIndent(),
+        )
+        assertThat(server.takeRequest().bodySize).isEqualTo(SEGMENT_SIZE * chunkCount)
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = ClientFactory::class)
+    fun `gzipped request body over max content length is truncated for Chucker`(factory: ClientFactory) {
+        server.enqueue(MockResponse())
+        val chuckerInterceptor =
+            ChuckerInterceptorDelegate(
+                maxContentLength = SEGMENT_SIZE,
+                cacheDirectoryProvider = { tempDir },
+            )
+        val client = factory.create(chuckerInterceptor)
+
+        // Stored without compression, so the gzip stream is larger than the limit and gets cut.
+        val content = "!".repeat(SEGMENT_SIZE.toInt() * 10)
+        val gzippedBytes =
+            Buffer()
+                .apply {
+                    GzipSink(this)
+                        .apply { deflater.setLevel(Deflater.NO_COMPRESSION) }
+                        .buffer()
+                        .use { sink -> sink.writeUtf8(content) }
+                }.readByteString()
+        val request =
+            gzippedBytes
+                .toRequestBody()
+                .toServerRequest(serverUrl)
+                .newBuilder()
+                .header("Content-Encoding", "gzip")
+                .build()
+        client.newCall(request).execute().readByteStringBody()
+
+        val transaction = chuckerInterceptor.expectTransaction()
+        val truncatedSuffix = "\n\n--- Content truncated ---"
+        assertThat(transaction.isRequestBodyEncoded).isFalse()
+        assertThat(transaction.requestBody).endsWith(truncatedSuffix)
+        val decodedPart = transaction.requestBody!!.removeSuffix(truncatedSuffix)
+        assertThat(decodedPart).isNotEmpty()
+        assertThat(content).startsWith(decodedPart)
+        assertThat(server.takeRequest().body.readByteString()).isEqualTo(gzippedBytes)
     }
 
     @ParameterizedTest
