@@ -9,6 +9,7 @@ import okhttp3.Request
 import okio.Buffer
 import okio.ByteString
 import okio.IOException
+import okio.buffer
 
 internal class RequestProcessor(
     private val context: Context,
@@ -60,24 +61,46 @@ internal class RequestProcessor(
             return
         }
 
-        val requestSource =
-            try {
-                Buffer().apply { body.writeTo(this) }
-            } catch (e: IOException) {
-                Logger.error("Failed to read request payload", e)
-                return
-            }
-        val limitingSource = LimitingSource(requestSource.uncompress(request.headers), maxContentLength)
+        val requestSource = Buffer()
+        val limitingSink = LimitingSink(requestSource, maxContentLength)
+        try {
+            limitingSink.buffer().use { body.writeTo(it) }
+        } catch (e: IOException) {
+            Logger.error("Failed to read request payload", e)
+            return
+        }
 
-        val contentBuffer = Buffer().apply { limitingSource.use { writeAll(it) } }
+        val contentBuffer = Buffer()
+        val isTruncated = readContent(request, requestSource, limitingSink, contentBuffer)
 
         val decodedContent = decodePayload(request, contentBuffer.readByteString())
         transaction.requestBody = decodedContent
         transaction.isRequestBodyEncoded = decodedContent == null
-        if (decodedContent != null && limitingSource.isThresholdReached) {
+        if (decodedContent != null && isTruncated) {
             transaction.requestBody += context.getString(R.string.chucker_body_content_truncated)
         }
     }
+
+    /**
+     * Decompresses [requestSource] into [contentBuffer], up to [maxContentLength] bytes.
+     * Returns true when the content was cut short.
+     */
+    private fun readContent(
+        request: Request,
+        requestSource: Buffer,
+        limitingSink: LimitingSink,
+        contentBuffer: Buffer,
+    ): Boolean =
+        try {
+            val limitingSource = LimitingSource(requestSource.uncompress(request.headers), maxContentLength)
+            limitingSource.use { contentBuffer.writeAll(it) }
+            limitingSource.isThresholdReached || limitingSink.isThresholdExceeded
+        } catch (e: IOException) {
+            // A compressed body cut at maxContentLength ends early. Keep what was decoded before that.
+            if (!limitingSink.isThresholdExceeded) throw e
+            Logger.info("Request payload was cut before it could be fully decompressed", e)
+            true
+        }
 
     private fun decodePayload(
         request: Request,
