@@ -555,6 +555,23 @@ internal class ChuckerInterceptorTest {
 
     @ParameterizedTest
     @EnumSource(value = ClientFactory::class)
+    fun `graphql operation name is read from the request body`(factory: ClientFactory) {
+        server.enqueue(MockResponse())
+        val client = factory.create(chuckerInterceptor)
+
+        val body =
+            """{"query":"query SearchCharacters { characters { info { count } } }",""" +
+                """"operationName":"SearchCharacters"}"""
+        val request = body.toRequestBody("application/json".toMediaType()).toServerRequest(server.url("/graphql"))
+        client.newCall(request).execute().readByteStringBody()
+
+        val transaction = chuckerInterceptor.expectTransaction()
+        assertThat(transaction.graphQlDetected).isTrue()
+        assertThat(transaction.graphQlOperationName).isEqualTo("SearchCharacters")
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = ClientFactory::class)
     fun `gzipped request body is gunzipped for Chucker`(factory: ClientFactory) {
         server.enqueue(MockResponse())
         val client = factory.create(chuckerInterceptor)
